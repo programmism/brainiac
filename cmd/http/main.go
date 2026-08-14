@@ -179,6 +179,14 @@ func run() error {
 		go autoSync(shutdownCtx, c, cfg, d)
 	}
 
+	// Optional filesystem watch (#436): opt-in via WATCH_MARKDOWN, re-ingests the
+	// markdown dirs on change instead of waiting for the next auto-import tick. Off
+	// by default. The startup sweep is left to autoImport when that is also on, so
+	// boot does not ingest twice.
+	if cfg.Ingest.WatchMarkdown {
+		go watchMarkdown(shutdownCtx, c, cfg, cfg.AutoImportInterval() <= 0)
+	}
+
 	logStartupBanner(cfg, writable, embedderCheck)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
@@ -277,16 +285,34 @@ func watchReload(ctx context.Context, r *reloadableAuth) {
 	}
 }
 
-// autoImport re-ingests the conventional /data/docs folder plus any configured
-// markdown sources on a timer. Content-hash reconcile + content-defined chunking
-// make repeated runs cheap and idempotent; a missing folder is a no-op.
-func autoImport(ctx context.Context, c *core.Core, cfg *config.Config, every time.Duration) {
+// markdownDirs is the set of folders the markdown auto-import covers: the
+// conventional /data/docs plus any configured markdown source. Sorted, so the
+// multi-root connector — and therefore the markdown://<rel> URIs — is stable.
+func markdownDirs(cfg *config.Config) []string {
 	dirs := map[string]bool{"/data/docs": true}
 	for _, s := range cfg.Sources {
 		if s.Type == "markdown" && s.Path != "" {
 			dirs[s.Path] = true
 		}
 	}
+	dirList := make([]string, 0, len(dirs))
+	for d := range dirs {
+		dirList = append(dirList, d)
+	}
+	sort.Strings(dirList)
+	return dirList
+}
+
+// markdownSweep returns the one incremental pass over every markdown dir, shared by
+// the timer (autoImport) and the filesystem watcher (watchMarkdown, #436) so both
+// paths ingest identically.
+//
+// All docs dirs are swept by ONE multi-root connector (#391) so a single sweep's
+// seen-set covers every file — which is what makes deletion propagation (#247)
+// correct across more than one dir (a per-dir sweep would see the other dirs'
+// files as "missing"). A single dir keeps the markdown://<rel> URIs unchanged.
+func markdownSweep(ctx context.Context, c *core.Core, cfg *config.Config) func() {
+	dirList := markdownDirs(cfg)
 	// Log completion of a large document's embedding (#139) — small docs stay
 	// quiet (they finish under one progress step).
 	onProgress := func(p core.IngestProgress) {
@@ -294,17 +320,8 @@ func autoImport(ctx context.Context, c *core.Core, cfg *config.Config, every tim
 			log.Printf("auto-import: embedded %d chunks of %s", p.Embedded, p.Doc)
 		}
 	}
-	// All docs dirs are swept by ONE multi-root connector (#391) so a single sweep's
-	// seen-set covers every file — which is what makes deletion propagation (#247)
-	// correct across more than one dir (a per-dir sweep would see the other dirs'
-	// files as "missing"). A single dir keeps the markdown://<rel> URIs unchanged.
-	dirList := make([]string, 0, len(dirs))
-	for d := range dirs {
-		dirList = append(dirList, d)
-	}
-	sort.Strings(dirList)
 	pruneMissing := cfg.Ingest.PruneDeleted
-	run := func() {
+	return func() {
 		conn := markdown.NewMulti(dirList)
 		stats, err := c.Ingest(ctx, conn, core.IngestOptions{OnProgress: onProgress, Incremental: true, PruneMissing: pruneMissing})
 		if err != nil {
@@ -321,6 +338,13 @@ func autoImport(ctx context.Context, c *core.Core, cfg *config.Config, every tim
 			log.Printf("auto-import: %d fetch error(s) skipped (import continued) (#241)", stats.FetchErrors)
 		}
 	}
+}
+
+// autoImport re-ingests the conventional /data/docs folder plus any configured
+// markdown sources on a timer. Content-hash reconcile + content-defined chunking
+// make repeated runs cheap and idempotent; a missing folder is a no-op.
+func autoImport(ctx context.Context, c *core.Core, cfg *config.Config, every time.Duration) {
+	run := markdownSweep(ctx, c, cfg)
 	log.Printf("auto-import enabled every %s (watching /data/docs)", every)
 	run()
 	t := time.NewTicker(every)

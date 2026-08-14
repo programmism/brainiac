@@ -221,6 +221,11 @@ type IngestConfig struct {
 	// Off by default — the retention default (#107) keeps deleted content — so it's
 	// strictly opt-in via INGEST_PRUNE_DELETED=true.
 	PruneDeleted bool `yaml:"prune_deleted,omitempty"`
+	// WatchMarkdown ingests markdown dirs on filesystem change instead of waiting
+	// for the next Interval tick (#436) — a dropped file appears in seconds. Off by
+	// default (WATCH_MARKDOWN=true), so the minimal stack keeps the timer behavior.
+	// Complements Interval rather than replacing it; both may run.
+	WatchMarkdown bool `yaml:"watch_markdown,omitempty"`
 }
 
 // AutoImportInterval returns the parsed interval, or 0 if unset/invalid.
@@ -658,6 +663,9 @@ func (c *Config) applyEnvOverrides() {
 	}
 	if v := os.Getenv("INGEST_PRUNE_DELETED"); v != "" {
 		c.Ingest.PruneDeleted = v == "true" || v == "1"
+	}
+	if v := os.Getenv("WATCH_MARKDOWN"); v != "" {
+		c.Ingest.WatchMarkdown = v == "true" || v == "1"
 	}
 	if v := os.Getenv("ENCRYPTION_KEY"); v != "" {
 		c.Storage.EncryptionKey = v
