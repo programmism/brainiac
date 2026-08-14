@@ -38,6 +38,10 @@ func normIdent(s string) string {
 //   - scope is part of the identity key, so same-named entities in different projects
 //     never merge (the identity model, #117/#118).
 //
+// The semantic half — near-synonyms and typos the normalizer cannot see
+// ("Postgres"/"PostgreSQL", "k8s"/"Kubernetes") — runs after this exact pass, over
+// whatever proposals it left, in resolveBatchSemanticDuplicates (#437).
+//
 // Returns how many duplicate proposals were retired into a survivor.
 func (c *Core) resolveBatchDuplicates(ctx context.Context, scopeKeys []string) (merged int, err error) {
 	nodes, err := store.ListProposedNodesInScopes(ctx, c.pool, scopeKeys)
@@ -48,31 +52,7 @@ func (c *Core) resolveBatchDuplicates(ctx context.Context, scopeKeys []string) (
 		return 0, nil
 	}
 
-	// Union-find over nodes that share any identity key. nodes is ordered
-	// (created_at, id), so the lowest index in a set is the oldest — the survivor.
-	parent := make([]int, len(nodes))
-	for i := range parent {
-		parent[i] = i
-	}
-	find := func(i int) int {
-		for parent[i] != i {
-			parent[i] = parent[parent[i]]
-			i = parent[i]
-		}
-		return i
-	}
-	union := func(a, b int) {
-		ra, rb := find(a), find(b)
-		if ra == rb {
-			return
-		}
-		if ra < rb { // keep the smaller (older) index as the root
-			parent[rb] = ra
-		} else {
-			parent[ra] = rb
-		}
-	}
-
+	uf := newUnionFind(len(nodes))
 	keyOwner := make(map[string]int) // scope\x00normIdent -> first node index seen
 	for i, n := range nodes {
 		scope := model.ScopeKey(n.Discriminators)
@@ -86,25 +66,80 @@ func (c *Core) resolveBatchDuplicates(ctx context.Context, scopeKeys []string) (
 			}
 			k := scope + "\x00" + ni
 			if j, ok := keyOwner[k]; ok {
-				union(j, i)
+				uf.union(j, i)
 			} else {
 				keyOwner[k] = i
 			}
 		}
 	}
 
-	// Group members by their set root (== survivor index).
+	merged, err = c.mergeProposalGroups(ctx, nodes, uf.groups())
+	if err != nil {
+		return 0, err
+	}
+
+	// Semantic pass over what the exact pass left (#437). It re-reads the
+	// proposals, so the nodes just retired here are already out of the picture.
+	semantic, err := c.resolveBatchSemanticDuplicates(ctx, scopeKeys)
+	if err != nil {
+		return merged, err
+	}
+	return merged + semantic, nil
+}
+
+// unionFind is the disjoint-set over an ordered node slice both resolution passes
+// share. Callers pass nodes ordered (created_at, id), so the smallest index in a
+// set is the oldest node — kept as the root, and therefore the survivor.
+type unionFind struct{ parent []int }
+
+func newUnionFind(n int) *unionFind {
+	parent := make([]int, n)
+	for i := range parent {
+		parent[i] = i
+	}
+	return &unionFind{parent: parent}
+}
+
+func (u *unionFind) find(i int) int {
+	for u.parent[i] != i {
+		u.parent[i] = u.parent[u.parent[i]]
+		i = u.parent[i]
+	}
+	return i
+}
+
+func (u *unionFind) union(a, b int) {
+	ra, rb := u.find(a), u.find(b)
+	if ra == rb {
+		return
+	}
+	if ra < rb { // keep the smaller (older) index as the root
+		u.parent[rb] = ra
+	} else {
+		u.parent[ra] = rb
+	}
+}
+
+// groups maps each survivor index to the indices merged into it. Singletons are
+// omitted, so an empty result means nothing to merge.
+func (u *unionFind) groups() map[int][]int {
 	groups := make(map[int][]int)
-	for i := range nodes {
-		r := find(i)
-		if r != i {
+	for i := range u.parent {
+		if r := u.find(i); r != i {
 			groups[r] = append(groups[r], i)
 		}
 	}
+	return groups
+}
+
+// mergeProposalGroups collapses each group into its survivor in one transaction:
+// the dropped proposals' names and aliases fold into the survivor's alias list,
+// their proposed edges repoint onto it, and they retire to historical. Returns how
+// many proposals were retired.
+func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, groups map[int][]int) (merged int, err error) {
 	if len(groups) == 0 {
 		return 0, nil
 	}
-
 	err = store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		for rep, drops := range groups {
 			survivor := nodes[rep]
