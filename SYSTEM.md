@@ -383,6 +383,26 @@ as the adoption signal.
 
 Newest first.
 
+- **2026-08-14** — **fsnotify markdown watch — push instead of poll (#436 part 1, ingestion P2).** Auto-import
+  only ever ran on a timer, so a file dropped into `./data/docs` waited up to `INGEST_INTERVAL` (60s by
+  default) to appear — and shortening the interval to fix that makes every idle laptop re-scan the tree
+  constantly. Opt-in **`WATCH_MARKDOWN=true`** now watches the markdown dirs with `fsnotify` and ingests on
+  change, typically a couple of seconds after the save. Design points: (1) it **reuses `markdownSweep`**, the
+  same incremental multi-root pass `autoImport` runs — extracted from it in this PR — so both paths ingest
+  identically, deletion propagation included (`INGEST_PRUNE_DELETED`); (2) an event triggers a sweep of **every**
+  dir, not just the one that changed, because the prune step's seen-set has to cover all roots or the other
+  dirs' files look "missing" (#391); (3) a **2s debounce** collapses a burst — an editor's save is several
+  events, copying a tree is hundreds — so the ingest runs once the filesystem settles rather than mid-copy;
+  (4) fsnotify is **not recursive**, so every subdirectory is added at startup and newly created ones are added
+  on their Create event; (5) only doctext-ingestible files (#234) plus extensionless create/remove/rename
+  (how a directory moving in shows up) count — `chmod -R` and stray `.swp` files do not trigger a re-ingest.
+  **Complements rather than replaces the timer**: both may run, and the docs recommend keeping the interval on
+  as a safety net, since watches miss events on some network mounts and container filesystems. When both are
+  enabled the watcher skips its startup sweep so boot does not ingest twice. Default off — the minimal stack
+  is unchanged, and this is the first new runtime dependency (`github.com/fsnotify/fsnotify`) since the
+  connector work. The **webhook** half of #436 (an opt-in `POST /webhooks/{source}` with per-provider
+  signature verification) is deliberately not here: it is provider-specific plumbing with its own auth story,
+  filed separately.
 - **2026-08-14** — **Embedding-based cross-document entity clustering (#437, ingestion P2).** #431 merged batch
   proposals on **exact normalized-string** identity, which cannot see near-synonyms and typos —
   "Postgres"/"PostgreSQL", "k8s"/"Kubernetes", "OrderSvc"/"OrderService" all stayed separate proposals. The

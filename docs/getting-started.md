@@ -90,6 +90,7 @@ consolidate`) before going live. Untrusted‑source facts are *always* queued.
 | Bigger/smaller chunks per source | `sources[].chunk_preset: prose` or `code` (config.yaml) |
 | OCR scanned/image PDFs | `OCR_ENABLED=true`, `OCR_COMMAND=tesseract` (install the tool) |
 | Remove memory when a file is deleted | `INGEST_PRUNE_DELETED=true` (default: keep) |
+| Ingest a dropped file in seconds, not at the next tick | `WATCH_MARKDOWN=true` (keep `INGEST_INTERVAL` on as the safety net) |
 | Skip unchanged files faster | auto (mtime) on auto‑import; nothing to set |
 | Tune what counts as "relevant" | `RETRIEVAL_MAX_CHUNK_DISTANCE`, `…_GAP`, `…_NODE_…` |
 
