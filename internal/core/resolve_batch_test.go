@@ -38,7 +38,7 @@ func TestBatchResolvesCrossDocumentDuplicates(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	if _, err := c.PollExtractionBatches(ctx); err != nil {
+	if _, _, err := c.PollExtractionBatches(ctx); err != nil {
 		t.Fatalf("poll: %v", err)
 	}
 
