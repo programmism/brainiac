@@ -383,6 +383,26 @@ as the adoption signal.
 
 Newest first.
 
+- **2026-08-14** — **Embedding-based cross-document entity clustering (#437, ingestion P2).** #431 merged batch
+  proposals on **exact normalized-string** identity, which cannot see near-synonyms and typos —
+  "Postgres"/"PostgreSQL", "k8s"/"Kubernetes", "OrderSvc"/"OrderService" all stayed separate proposals. The
+  semantic half now runs right after the exact pass, over whatever it left. Two wrinkles shaped the design:
+  fresh proposals have **no `summary_embedding`** (`resolveOrProposeNode` writes only a name + aliases; the
+  summary and its vector come later), so `store.ProposeSemanticMergeCandidates` — which reads that column —
+  finds nothing among them; and unlike exact identity, embedding distance is fuzzy, so an over-eager threshold
+  silently merges distinct entities. Hence: the pass embeds each proposal's **identity text** (canonical name +
+  aliases) on the fly via the existing `embedTexts` batch path — no column, no migration, nothing persisted —
+  and clusters in memory behind **three guards**: (1) `BatchSemanticMergeThreshold` = **0.08**, deliberately
+  tighter than the review-time `SemanticDupThreshold` (0.15), which only *suggests* a merge to a human while
+  this one performs it; (2) **type agreement** — a `service` never merges into a `person`, though an untyped
+  proposal may merge, since extraction often omits the type; (3) **mutual nearest neighbour** — each node must
+  be the other's closest proposal in scope, so a hub-like name cannot pull a crowd of loosely-similar nodes
+  into one blob. Same conservatism as #431 otherwise: **proposed nodes only**, scope is part of the key, a human
+  still reviews the merged proposal, and both passes now share one union-find + `mergeProposalGroups`. The
+  O(n²) neighbour scan is capped at `maxSemanticMergeNodes` (2000) — past that the pass is skipped rather than
+  run for minutes, and nothing is lost: the exact pass already ran and every remaining duplicate is still a
+  reviewable proposal in Consolidate. Pairs between 0.08 and 0.15 are not lost either — they surface in the
+  librarian's merge review (#260) as before.
 - **2026-08-14** — **Give up on extraction batches past the provider window (#444, ingestion P2).** A batch
   job only ever left `submitted` by succeeding: `PollExtractionBatches` treated both "still processing" and a
   fetch error as transient and `continue`d, and `store.BatchFailed` — declared since #383 — was never written
