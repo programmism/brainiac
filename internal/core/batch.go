@@ -3,11 +3,18 @@ package core
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/plugins"
 	"github.com/programmism/brainiac/internal/store"
 )
+
+// BatchWindow is how long the provider keeps a Message Batch: Anthropic expires a
+// batch — and its results — 24h after creation. A job still `submitted` past that
+// will never end (the results are gone, or the id is permanently broken), so the
+// poller gives up on it instead of re-fetching it on every cron run forever (#444).
+const BatchWindow = 24 * time.Hour
 
 // BatchExtractor is the async batch-extraction API a strong extractor (Claude)
 // offers (#383/#420): submit many chunks at once and poll for the results, ~50%
@@ -73,28 +80,35 @@ func (c *Core) SubmitExtractionBatch(ctx context.Context, items []BatchWorkItem)
 // PollExtractionBatches checks every submitted batch once and, for each that has
 // ended, applies its succeeded results to the graph (via the same applyExtraction
 // as the synchronous path, keyed by custom_id, honoring each item's scope/trust)
-// and marks the job applied (#420). Returns how many jobs were applied. Best-effort
-// per item — a missing/failed result is skipped, like a failed sync extraction.
-func (c *Core) PollExtractionBatches(ctx context.Context) (applied int, err error) {
+// and marks the job applied (#420). A job that is still unfinished past BatchWindow
+// is abandoned as `failed` (#444). Returns how many jobs were applied and how many
+// were abandoned. Best-effort per item — a missing/failed result is skipped, like a
+// failed sync extraction.
+func (c *Core) PollExtractionBatches(ctx context.Context) (applied, expired int, err error) {
 	if c.batchExtractor == nil {
-		return 0, fmt.Errorf("batch extraction is not configured")
+		return 0, 0, fmt.Errorf("batch extraction is not configured")
 	}
 	jobs, err := store.ExtractionBatchesByStatus(ctx, c.pool, store.BatchSubmitted)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	scopes := make(map[string]bool) // identity scopes touched this poll (#431)
 	for _, job := range jobs {
 		results, ended, err := c.batchExtractor.FetchBatchResults(ctx, job.ProviderBatchID)
-		if err != nil {
-			continue // transient — try again next poll
-		}
-		if !ended {
+		if err != nil || !ended {
+			// Still processing, or a transient provider error — try again next poll,
+			// unless the job has outlived the provider's window and never will end (#444).
+			if time.Since(job.CreatedAt) > BatchWindow {
+				if ferr := c.abandonBatch(ctx, job); ferr != nil {
+					return applied, expired, ferr
+				}
+				expired++
+			}
 			continue
 		}
 		items, err := store.BatchItemsForJob(ctx, c.pool, job.ID)
 		if err != nil {
-			return applied, err
+			return applied, expired, err
 		}
 		for cid, item := range items {
 			ext, ok := results[cid]
@@ -108,7 +122,7 @@ func (c *Core) PollExtractionBatches(ctx context.Context) (applied int, err erro
 			scopes[model.ScopeKey(item.Discriminators)] = true
 		}
 		if err := store.SetExtractionBatchStatus(ctx, c.pool, job.ID, store.BatchApplied); err != nil {
-			return applied, err
+			return applied, expired, err
 		}
 		applied++
 	}
@@ -121,8 +135,21 @@ func (c *Core) PollExtractionBatches(ctx context.Context) (applied int, err erro
 			scopeKeys = append(scopeKeys, s)
 		}
 		if _, rerr := c.resolveBatchDuplicates(ctx, scopeKeys); rerr != nil {
-			return applied, fmt.Errorf("resolve batch duplicates: %w", rerr)
+			return applied, expired, fmt.Errorf("resolve batch duplicates: %w", rerr)
 		}
 	}
-	return applied, nil
+	return applied, expired, nil
+}
+
+// abandonBatch gives up on a batch that outlived the provider's window (#444): its
+// items never became nodes/edges, so they count as extraction failures — the same
+// counter a failed synchronous extraction feeds (#319) — and the job moves to
+// `failed` so the poller stops re-fetching a provider id that will never resolve.
+func (c *Core) abandonBatch(ctx context.Context, job store.ExtractionBatch) error {
+	items, err := store.BatchItemsForJob(ctx, c.pool, job.ID)
+	if err != nil {
+		return err
+	}
+	c.extractFailures.Add(uint64(len(items)))
+	return store.SetExtractionBatchStatus(ctx, c.pool, job.ID, store.BatchFailed)
 }

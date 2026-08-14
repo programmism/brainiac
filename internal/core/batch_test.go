@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -10,9 +11,11 @@ import (
 )
 
 type mockBatch struct {
-	created int
-	results map[string]plugins.Extraction
-	ended   bool
+	created  int
+	fetched  int
+	results  map[string]plugins.Extraction
+	ended    bool
+	fetchErr error
 }
 
 func (m *mockBatch) CreateBatch(context.Context, []plugins.BatchItem) (string, error) {
@@ -20,6 +23,10 @@ func (m *mockBatch) CreateBatch(context.Context, []plugins.BatchItem) (string, e
 	return "prov-batch-1", nil
 }
 func (m *mockBatch) FetchBatchResults(context.Context, string) (map[string]plugins.Extraction, bool, error) {
+	m.fetched++
+	if m.fetchErr != nil {
+		return nil, false, m.fetchErr
+	}
 	return m.results, m.ended, nil
 }
 
@@ -63,8 +70,8 @@ func TestBatchExtractionSubmitAndPoll(t *testing.T) {
 	}
 
 	// Still processing → poll applies nothing, job stays submitted.
-	if n, err := c.PollExtractionBatches(ctx); err != nil || n != 0 {
-		t.Fatalf("poll (processing) = (%d, %v), want 0", n, err)
+	if n, expired, err := c.PollExtractionBatches(ctx); err != nil || n != 0 || expired != 0 {
+		t.Fatalf("poll (processing) = (%d, %d, %v), want (0, 0, nil)", n, expired, err)
 	}
 	if nodeCount(ctx, t, pool) != 0 {
 		t.Fatal("nodes created before the batch ended")
@@ -72,7 +79,7 @@ func TestBatchExtractionSubmitAndPoll(t *testing.T) {
 
 	// Batch ends → poll applies the results and marks the job applied.
 	mb.ended = true
-	n, err := c.PollExtractionBatches(ctx)
+	n, _, err := c.PollExtractionBatches(ctx)
 	if err != nil || n != 1 {
 		t.Fatalf("poll (ended) = (%d, %v), want 1", n, err)
 	}
@@ -149,11 +156,111 @@ func TestIngestSubmitsBatch(t *testing.T) {
 	}
 
 	// Drain the batch → the extraction is applied.
-	if n, err := c.PollExtractionBatches(ctx); err != nil || n != 1 {
+	if n, _, err := c.PollExtractionBatches(ctx); err != nil || n != 1 {
 		t.Fatalf("poll = (%d, %v), want 1", n, err)
 	}
 	if nodeCount(ctx, t, pool) < 2 {
 		t.Fatalf("want >=2 nodes after poll, got %d", nodeCount(ctx, t, pool))
+	}
+}
+
+// TestPollAbandonsBatchPastWindow covers the give-up path (#444): a job that never
+// ends is retried while it is young, but once it has outlived the provider's 24h
+// window the poller marks it failed, counts its items as extraction failures, and
+// stops re-fetching a provider id that will never resolve.
+func TestPollAbandonsBatchPastWindow(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "TRUNCATE extraction_batches CASCADE"); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+
+	mb := &mockBatch{ended: false} // the provider never finishes this one
+	c.batchExtractor = mb
+
+	jobID, err := c.SubmitExtractionBatch(ctx, []BatchWorkItem{
+		{CustomID: "c1", Text: "a", SourceURI: "doc://a"},
+		{CustomID: "c2", Text: "b", SourceURI: "doc://b"},
+	})
+	if err != nil || jobID == "" {
+		t.Fatalf("submit = (%q, %v)", jobID, err)
+	}
+	failuresBefore := c.ExtractFailuresTotal()
+
+	// Inside the window: still just processing, so the job is left alone.
+	if n, expired, err := c.PollExtractionBatches(ctx); err != nil || n != 0 || expired != 0 {
+		t.Fatalf("poll (young) = (%d, %d, %v), want (0, 0, nil)", n, expired, err)
+	}
+	if jobs, _ := store.ExtractionBatchesByStatus(ctx, pool, store.BatchSubmitted); len(jobs) != 1 {
+		t.Fatalf("submitted jobs = %d, want 1 (young job must not be abandoned)", len(jobs))
+	}
+
+	// Age it past the provider window → the next poll gives up on it.
+	if _, err := pool.Exec(ctx,
+		`UPDATE extraction_batches SET created_at = now() - interval '25 hours' WHERE id = $1`, jobID); err != nil {
+		t.Fatalf("backdate: %v", err)
+	}
+	n, expired, err := c.PollExtractionBatches(ctx)
+	if err != nil || n != 0 || expired != 1 {
+		t.Fatalf("poll (stale) = (%d, %d, %v), want (0, 1, nil)", n, expired, err)
+	}
+	if jobs, _ := store.ExtractionBatchesByStatus(ctx, pool, store.BatchSubmitted); len(jobs) != 0 {
+		t.Fatalf("still submitted after give-up: %d", len(jobs))
+	}
+	if jobs, _ := store.ExtractionBatchesByStatus(ctx, pool, store.BatchFailed); len(jobs) != 1 {
+		t.Fatalf("failed jobs = %d, want 1", len(jobs))
+	}
+	// Both never-extracted items are visible as extraction failures (#319).
+	if got := c.ExtractFailuresTotal() - failuresBefore; got != 2 {
+		t.Fatalf("extract failures = %d, want 2", got)
+	}
+
+	// The abandoned job is out of the work queue: no further provider calls.
+	fetchedBefore := mb.fetched
+	if _, expired, err := c.PollExtractionBatches(ctx); err != nil || expired != 0 {
+		t.Fatalf("poll (after give-up) = (%d, %v), want (0, nil)", expired, err)
+	}
+	if mb.fetched != fetchedBefore {
+		t.Fatalf("re-fetched an abandoned batch: %d → %d", fetchedBefore, mb.fetched)
+	}
+}
+
+// TestPollAbandonsStaleBatchOnFetchError covers the other stale shape (#444): the
+// provider id errors permanently (expired/deleted), so the fetch never even reports
+// "ended" — the age check, not the error, is what ends the retry loop.
+func TestPollAbandonsStaleBatchOnFetchError(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "TRUNCATE extraction_batches CASCADE"); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+
+	mb := &mockBatch{fetchErr: errors.New("404 batch not found")}
+	c.batchExtractor = mb
+
+	jobID, err := c.SubmitExtractionBatch(ctx, []BatchWorkItem{{CustomID: "c1", Text: "a", SourceURI: "doc://a"}})
+	if err != nil {
+		t.Fatalf("submit: %v", err)
+	}
+	// A young job with an erroring fetch is treated as transient and retried.
+	if _, expired, err := c.PollExtractionBatches(ctx); err != nil || expired != 0 {
+		t.Fatalf("poll (young, erroring) = (%d, %v), want (0, nil)", expired, err)
+	}
+	if jobs, _ := store.ExtractionBatchesByStatus(ctx, pool, store.BatchSubmitted); len(jobs) != 1 {
+		t.Fatalf("submitted jobs = %d, want 1", len(jobs))
+	}
+
+	if _, err := pool.Exec(ctx,
+		`UPDATE extraction_batches SET created_at = now() - interval '25 hours' WHERE id = $1`, jobID); err != nil {
+		t.Fatalf("backdate: %v", err)
+	}
+	if _, expired, err := c.PollExtractionBatches(ctx); err != nil || expired != 1 {
+		t.Fatalf("poll (stale, erroring) = (%d, %v), want (1, nil)", expired, err)
+	}
+	if jobs, _ := store.ExtractionBatchesByStatus(ctx, pool, store.BatchFailed); len(jobs) != 1 {
+		t.Fatalf("failed jobs = %d, want 1", len(jobs))
 	}
 }
 

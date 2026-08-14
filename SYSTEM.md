@@ -383,6 +383,20 @@ as the adoption signal.
 
 Newest first.
 
+- **2026-08-14** — **Give up on extraction batches past the provider window (#444, ingestion P2).** A batch
+  job only ever left `submitted` by succeeding: `PollExtractionBatches` treated both "still processing" and a
+  fetch error as transient and `continue`d, and `store.BatchFailed` — declared since #383 — was never written
+  by anything. So a batch whose provider id had **expired** (Anthropic drops a Message Batch and its results
+  24h after creation), been deleted, or was permanently erroring stayed in the poller's work queue forever:
+  re-fetched on every cron run, its chunks silently never getting nodes/edges, with no signal anywhere. The
+  poller now checks a job's age against **`core.BatchWindow` (24h, the provider's documented expiry)** — a
+  named constant, not a magic literal, since the value is Anthropic-specific — and abandons any job still
+  unfinished past it: `abandonBatch` counts the job's items into the existing extract-failure counter (#319),
+  so the drop shows up in `rate()` like a failed synchronous extraction, and sets the job `failed` so it
+  leaves the queue. Age, not the error, is the trigger — a young job with an erroring fetch is still retried.
+  `PollExtractionBatches` now returns `(applied, expired int, err error)` and `kb poll-batches` prints the
+  give-up line only when it happens, so a cron log stays quiet on the happy path. Nothing changes unless
+  `EXTRACTION_BATCH` is on.
 - **2026-07-21** — **`brainiac update` checks the running image version, not just the git tag.** The
   up-to-date short-circuit compared only `git describe --exact-match` (the tag at HEAD) to the newest
   tag, so a from-source build — or any checkout left sitting on the latest tag while running an older/

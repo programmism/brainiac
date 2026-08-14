@@ -195,8 +195,9 @@ func pollBatchesCmd() *cobra.Command {
 		Short: "Apply finished async extraction batches to the graph (#420)",
 		Long: "Checks each submitted Claude extraction batch; for any that have finished, it\n" +
 			"applies the extracted nodes/edges to the graph (honoring each chunk's scope and\n" +
-			"trust) and marks the batch applied. No-op unless EXTRACTION_BATCH is enabled with\n" +
-			"the Claude extractor. Run periodically (cron) to drain the queue.",
+			"trust) and marks the batch applied. A batch that is still unfinished past the\n" +
+			"provider's 24h window is abandoned as failed. No-op unless EXTRACTION_BATCH is\n" +
+			"enabled with the Claude extractor. Run periodically (cron) to drain the queue.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			cfg, pool, err := connect(ctx)
@@ -204,11 +205,16 @@ func pollBatchesCmd() *cobra.Command {
 				return err
 			}
 			defer pool.Close()
-			n, err := buildCore(cfg, pool).PollExtractionBatches(ctx)
+			n, expired, err := buildCore(cfg, pool).PollExtractionBatches(ctx)
 			if err != nil {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "poll-batches: applied %d finished batch(es)\n", n)
+			if expired > 0 {
+				fmt.Fprintf(cmd.OutOrStdout(),
+					"poll-batches: gave up on %d batch(es) unfinished past the %s provider window; their chunks have no extracted graph\n",
+					expired, core.BatchWindow)
+			}
 			return nil
 		},
 	}
