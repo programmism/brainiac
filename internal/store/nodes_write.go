@@ -1,0 +1,121 @@
+// Node writes and name lookups: insert, summary updates, and fetch by canonical name.
+
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/programmism/brainiac/internal/model"
+)
+
+// InsertNode inserts a node and fills in its generated ID and CreatedAt. The
+// node's discriminators (identity axes; empty = global) are stored alongside a
+// canonical scope_key so identity lookups never have to recompute it (#117).
+func InsertNode(ctx context.Context, db DBTX, n *model.Node) error {
+	status := n.Status
+	if status == "" {
+		status = model.StatusCurrent
+	}
+	aliases := n.Aliases
+	if aliases == nil {
+		aliases = []string{}
+	}
+	disc := n.Discriminators
+	if disc == nil {
+		disc = map[string]string{}
+	}
+	discJSON, err := json.Marshal(disc)
+	if err != nil {
+		return err
+	}
+	// Optional app-level encryption of the summary at rest (#403); no-op when the
+	// key is unset, empty stays NULL. The embedding is computed from plaintext in
+	// the core, so vector search/dedup are unaffected.
+	storedSummary, err := encryptText(n.Summary)
+	if err != nil {
+		return err
+	}
+	err = db.QueryRow(ctx, `
+		INSERT INTO nodes (canonical_name, aliases, type, summary, summary_embedding, status, discriminators, scope_key)
+		VALUES ($1, $2, $3, $4, $5::halfvec, $6, $7::jsonb, $8)
+		ON CONFLICT (scope_key, canonical_name) WHERE status = 'current' DO NOTHING
+		RETURNING id, created_at`,
+		n.CanonicalName, aliases, nullStr(n.Type), nullStr(storedSummary), encodeVec(n.SummaryEmbedding), string(status),
+		discJSON, model.ScopeKey(n.Discriminators),
+	).Scan(&n.ID, &n.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		// A concurrent writer already created the current node with this identity;
+		// the caller re-reads and reuses it, keeping remember/link idempotent (#220).
+		return ErrNodeExists
+	}
+	return err
+}
+
+// ErrNodeExists is returned by InsertNode when a current node with the same
+// identity (scope_key, canonical_name) already exists — a concurrent create lost
+// the race. Callers re-read the existing node instead of failing.
+var ErrNodeExists = errors.New("node with this identity already exists")
+
+// UpdateNodeSummary replaces a node's summary text and its derived embedding
+// together, so the prose and the vector never drift apart. Used when an entity is
+// re-remembered with a description — the backfill path for nodes created before
+// summaries were persisted (#181).
+func UpdateNodeSummary(ctx context.Context, db DBTX, id, summary string, emb []float32) error {
+	storedSummary, err := encryptText(summary) // #403; embedding stays plaintext-derived
+	if err != nil {
+		return err
+	}
+	_, err = db.Exec(ctx, `UPDATE nodes SET summary = $2, summary_embedding = $3::halfvec WHERE id = $1`,
+		id, nullStr(storedSummary), encodeVec(emb))
+	return err
+}
+
+// GetNodeByCanonicalName returns the most recent current node with the given
+// name in the global scope, or (nil, nil) if none exists. Equivalent to
+// GetNodeByCanonicalNameScoped with an empty scope.
+func GetNodeByCanonicalName(ctx context.Context, db DBTX, name string) (*model.Node, error) {
+	return GetNodeByCanonicalNameScoped(ctx, db, name, "")
+}
+
+// GetNodeByCanonicalNameScoped returns the most recent current node with the
+// given name within the given identity scope, or (nil, nil) if none exists.
+func GetNodeByCanonicalNameScoped(ctx context.Context, db DBTX, name, scopeKey string) (*model.Node, error) {
+	n, err := scanNode(db.QueryRow(ctx, `
+		SELECT `+nodeCols+`
+		FROM nodes
+		WHERE canonical_name = $1 AND scope_key = $2 AND status = 'current'
+		ORDER BY created_at DESC
+		LIMIT 1`, name, scopeKey))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// GetNodeByNameWalled returns the most recent current node with the given name
+// whose project namespace is inside the wall, or (nil, nil) if none. Used by the
+// by-name get_node path under a principal, where the caller's own namespace — not
+// the global scope — is what a bare name should resolve within (#120).
+func GetNodeByNameWalled(ctx context.Context, db DBTX, name string, wall Wall) (*model.Node, error) {
+	n, err := scanNode(db.QueryRow(ctx, `
+		SELECT `+nodeCols+`
+		FROM nodes
+		WHERE canonical_name = $1 AND status = 'current'
+		  AND `+projectClause(2)+`
+		ORDER BY created_at DESC
+		LIMIT 1`, name, wall.arg()))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &n, nil
+}

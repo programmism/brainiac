@@ -20,7 +20,10 @@ docker run -d --rm --name "$NAME" \
 
 echo "waiting for postgres on :${PORT}"
 for _ in $(seq 1 60); do
-	docker exec "$NAME" pg_isready -U postgres >/dev/null 2>&1 && break
+	# -h 127.0.0.1 forces a TCP check: during initdb the entrypoint runs a temporary
+	# server on the unix socket only, and a socket pg_isready passes while the real
+	# listener is still down, so tests then fail to connect.
+	docker exec "$NAME" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break
 	sleep 1
 done
 

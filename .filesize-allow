@@ -15,10 +15,5 @@ internal/plugins/notion/notion.go
 internal/plugins/ollama/extractor.go
 internal/plugins/ollama/ollama.go
 internal/plugins/slack/slack.go
-internal/store/consolidation.go
-internal/store/crypto_test.go
-internal/store/graph.go
-internal/store/nodes.go
-internal/store/repo.go
 internal/webui/static/index.html
 README.md
