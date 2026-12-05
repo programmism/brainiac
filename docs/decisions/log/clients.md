@@ -1,0 +1,139 @@
+# Decision log — Clients (MCP / CLI / WebUI / docs)
+
+Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+
+### 2026-07-21 — Opt-in HTTP (streamable) MCP transport (#440)
+
+The MCP server was stdio-only
+(`cmd/mcp` → `StdioTransport`), and the documented deploy runs it as `docker compose exec app
+/brainiac-mcp` — a subprocess **inside** the app container. Every `docker compose up -d` / `brainiac
+update` recreates that container, killing the subprocess in every client; MCP clients do **not** auto-
+restart stdio servers (they *do* auto-reconnect HTTP/SSE ones), so each session had to manually
+reconnect. Fix: serve the same tool surface over **streamable HTTP** at `POST/GET /mcp` on the app's
+chi router (`mcp.NewStreamableHTTPHandler` wrapping `mcpserver.New`), so clients register an HTTP
+transport that reconnects on its own. Opt-in via `HTTP.mcp` / `MCP_HTTP` (off by default; stdio stays
+the default transport), gated by the existing `bearerAuth(AUTH_TOKEN)` (it exposes write tools; the app
+binds localhost). Fail-closed config: `MCP_HTTP` requires `AUTH_TOKEN` and is **Layer-1 only** — rejected
+when hard-isolation principals are configured, since a single-principal HTTP surface would bypass the
+per-request isolation the `/api` routes enforce (#120/#185). v1 omits the `ingest` tool over HTTP
+(`nil` importFn; stdio/CLI keep it). Follow-ups: per-connection principal from the bearer token, and
+ingest parity. Register: `claude mcp add --transport http brainiac http://localhost:8088/mcp --header
+"Authorization: Bearer $AUTH_TOKEN"`.
+
+### 2026-07-18 — One-shot `capture` macro + verb tiering (#281, DX P1)
+
+The write surface exposed
+`remember` + `link` as co-equal primitives, so recording an everyday decision meant two calls (create
+entity, create entity, link) and a mental model of nodes-vs-edges before you could save anything. Added a
+**`capture`** MCP verb that wraps the core (optional `Remember` for each endpoint's one-line summary, then
+`Link` for the relationship + `why`) into a single call — both entities created and linked at once, the
+simplest path to memory. Docs (`concepts-and-workflows.md`) now split the verbs into **everyday**
+(`capture`/`search`/`recall`, with `remember`/`link` as the finer writes underneath) and **advanced
+curation** (`disambiguate`/`supersede`/`rollup`/`as_of`) that the consolidation pass and operators own —
+agents shouldn't reach for them mid-conversation. Pure logic stays in the core (`capture` composes existing
+`Remember`/`Link`, no new business logic in the adapter); covered by the DB-gated MCP round-trip test
+(capture → recall sees the edge; the optional summary makes the entity searchable).
+
+### 2026-07-17 — First-run tutorial + troubleshooting (#276, product-docs P0)
+
+Onboarding stopped at
+"it's running" — no end-to-end example, no troubleshooting, and MCP setup looked like it needed a
+hand-edited absolute path. Added `docs/first-run.md`: a 10-minute CLI-only walkthrough (`up` → `remember`
+two nodes → `link` with a `--why` → `recall` the rationale back out → optional bulk `import` → wire MCP),
+a **troubleshooting table** (model-still-downloading / `/readyz` 503, the `embedding.dims` schema-mismatch
+error, embedder-unreachable, port-busy, MCP-not-connected, writes-off-by-default), and an **MCP verify
+step** — pointing at `./brainiac mcp-config` (which already emits the absolute path via `$(pwd)`, so no
+hand-editing) plus a "ask Claude to recall" check. Linked from README + laptop.md. Screenshots can't be
+rendered in CI, so they're tracked as a capture-on-deploy checklist in `docs/images/README.md` (the
+tutorial reserves the filenames). Docs-only.
+
+### 2026-07-14 — Wrapper help no longer says "kb" (#178): running `brainiac` (bare) or `brainiac help`
+
+forwarded to the in-container CLI, whose cobra help is hardcoded to `Use: "kb"` — so the help talked
+about `kb` even though the user invoked `brainiac`. Two fixes: (1) the wrapper now has its **own** `help`
+(also `-h`/`--help`, and the bare invocation) listing the wrapper verbs plus the forwarded CLI verbs;
+(2) the CLI's root command name is read from **`BRAINIAC_CLI_NAME`** (default `kb`), and the wrapper
+forwards CLI commands with `BRAINIAC_CLI_NAME=brainiac`, so sub-command help renders `brainiac search …`
+when invoked through the wrapper while a direct `/kb` in the container stays `kb`. Verified both paths;
+shell `sh -n` clean, CLI test covers the env-driven name. (#178)
+
+### 2026-07-07 — Repo hygiene (#162): dropped a stray ~18 MB `mcp` binary committed by accident
+
+(1df475c) — it was the whole repo size, unused (Docker builds from source), no secrets (only Go build
+paths). Hardened `.gitignore` to exclude bare root-level build artifacts (`/mcp`, `/http`, `/cli`, `/kb`,
+…) so `go build ./cmd/...` in the root can't sneak one in again (official builds go to `/bin` or `/out`).
+History purge (for size) is a separate optional step. Prep for making the repo public. (#162)
+
+### 2026-07-07 — Type normalization + seed vocabulary (#156, phase 1): node/edge `type` was free text, so
+
+separator/case variants of one intent (`writes_to` / `writes-to` / `writesTo`) became **distinct types** —
+fragmenting the graph and, worse, letting conflict detection (same `from`+`type` → different targets)
+silently miss contradictions written differently. Added `core.normalizeType` (camelCase→snake, any run of
+space/`.`/`-`/`_` → single `_`, lowered, trimmed; pure + idempotent), applied on `link`/`remember`. It
+folds **case + separators only** — never synonyms, so it can't merge two genuinely-distinct types
+(`publishes_to` stays distinct). Chose soft normalization + a **non-binding seed vocabulary** (in the agent
+instruction block, MCP tool schemas, and `concepts-and-workflows.md`) over a hard vocabulary, which would
+fight Brainiac's domain-neutrality. New-writes-only (no retro migration of existing rows). Tests: unit
+(`normalizeType` cases + idempotency) + DB-gated (two edges typed `writes-to` and `writesTo` now surface as
+one conflict). Alias maps (`publishes_to`→`writes_to`) remain a possible later step; see #156. (#156)
+
+### 2026-07-07 — Concepts & Workflows guide (#152): reference docs (MCP tool descriptions, CLI help,
+
+README) were good but there was no *task-oriented* guide — the curation verbs
+(`consolidate/merge/split/retire-edge/confirm/disambiguate/supersede`) were scattered, worst for the
+CLI/WebUI operator hitting the consolidation queue cold. Added `docs/concepts-and-workflows.md`: the
+two-layer mental model, a verb cheat-sheet (what/when), the consolidation queue decoded, and a
+scenario→action table. Linked from README. Docs-only; the WebUI inline-help counterpart is #153. (#152)
+
+### 2026-07-02 — Project tagging at capture (#116, part of #113): `remember`/`link` (MCP + CLI) gained
+
+an optional **`project`** — the agent, which knows its working context, passes the project it's in, and it
+becomes the identity discriminator `{project: …}` (empty = global). Decided **agent-passes-in-call** over a
+per-MCP-registration default: one Brainiac serves many projects/agents, and the memory instruction already
+nudges the agent to tag saves. `Link` now resolves/creates **both endpoints within that scope** (scoped
+`ensureNode`). Universal facts (a vendor, a standard) omit `project` and stay global. Instruction block +
+`./brainiac instructions` updated to tell agents to tag by project. This activates the #117 machinery;
+richer multi-axis discriminators (env/client) remain supported at the core level. DB-gated MCP test: same
+name + different `project` → distinct nodes; same project → idempotent. (#116)
+
+### 2026-07-02 — Agent-memory docs (#111 follow-up): documented how to make Brainiac any MCP agent's
+
+long-term memory** — connect the stdio MCP server (Claude Desktop/Code, Cursor, Cline, custom SDK) and
+paste an agent-agnostic **memory instruction** (recall-before-answering + save findings/decisions
+proactively) globally or per-project. New `./brainiac instructions` prints that block; `docs/agent-memory.md`
+covers connect + instruct + global-vs-per-project. **Per-project scoping is a soft convention today**
+(source_uri prefixes + a `project:` note); **hard isolation = namespaces is future** (#113, PRD §21) —
+until then run a separate stack per project.
+
+### 2026-07-01 — Graph visualization (#26, M3 complete): `GET /api/graph?limit` (`store.GraphSnapshot`
+
+→ `Core.Graph`, edges filtered to returned nodes) + a WebUI Graph tab. Chose a **compact built-in
+force-directed SVG renderer** (~60 lines) over a heavy lib/CDN (Cytoscape) to keep the WebUI a
+single embedded page with **no build step and no external runtime dependency** (self-hosted/offline
+ethos); a richer lib can replace it later for large graphs. DB-gated `/api/graph` test. (#26)
+
+### 2026-07-01 — REST API (#20, ADR 0001): `internal/server` now uses chi and mounts read-only
+
+`/api/health`, `/api/search?q&k`, `/api/recall?q` over core (alongside `/healthz`/`/readyz`); `cmd/http`
+builds the core and passes it in. Writes stay on MCP/CLI (WebUI is read-only). Added `json` tags to
+`model` (embeddings are `json:"-"`, never sent). DB-gated httptest covers search/health + missing-param
+400. Added chi. (#20)
+
+### 2026-07-01 — cobra CLI (#16, M1 complete): `kb` exposes `migrate`, `health`, `search`, `recall`,
+
+`remember`, `link`, `supersede` over core, plus `import/refresh/consolidate/reembed` stubs that error
+with their issue ref. Command tree unit-tested; errcheck configured to ignore `fmt.Fprint*` (CLI output
+errors aren't actionable). **M1 done — capture→recall works from Claude (MCP) and the CLI.**
+
+### 2026-07-01 — MCP server (#15): `internal/mcpserver` exposes search/remember/link/recall/supersede
+
+as typed MCP tools (official Go MCP SDK v1.6.1, `AddTool[In,Out]` with auto JSON-schema) forwarding to
+core — no logic in the client. `cmd/mcp` wires config→pool→migrate→Ollama embedder→core→stdio (logs to
+stderr to keep the protocol stream clean). DB-gated round-trip test uses the SDK's in-memory transport
+(real client→MCP→core: remember→link→recall). **Claude can now capture and recall via MCP.** (#15)
+
+### 2026-07-01 — Read-only WebUI (#21, M2 done): `internal/webui` embeds a single static page
+
+(`embed.FS`) with Search / Recall / Health tabs (vanilla JS → `/api/*`); mounted by `server` as a
+catch-all after the API/health routes. UI is a client only — all logic stays in core. Unit tests cover
+embed serving + server mount. (#21)
