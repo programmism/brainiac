@@ -2,6 +2,26 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-05 — Every file under the cap: the allow-list is down to the WebUI bundle (#454)
+
+The 250-line cap landed in #449 with an allow-list of 27 files that predated it. Those are now split
+(#455–#461), and `.filesize-allow` holds one entry: `internal/webui/static/index.html`, exempt because
+a single embedded page is a recorded decision (§3).
+
+Every split was a pure move, verified by comparing the token multiset of the old file against the new
+ones — the check caught two section markers that a naive cut dropped. Files were grouped by what a
+reader comes for, not alphabetically: a connector keeps its type, options and `Fetch`/`Watch` together
+and moves the wire calls out; `internal/core/ingest.go` separates the loop, one document, and embedding.
+
+Two test-harness bugs surfaced on the way, both pre-existing and both fixed in #459. `test-isolated.sh`
+waited on a unix-socket `pg_isready`, which passes while initdb's temporary server is up and the real
+TCP listener is not. `TestReencryptAll` truncated only chunks although `ReencryptAll` also walks
+`edges.why`, so it broke as soon as a test encrypting edges sorted ahead of it — file order is part of
+the contract between tests that share a database.
+
+The cap is now enforced for new files by CI alone; the allow-list ratchet refuses a line for a file
+that is already under it.
+
 ### 2026-12-05 — Operator tools on MCP: the WebUI's operator surface for agents (#450)
 
 The WebUI could do eight things MCP could not — `health`, `system_status`, `graph`, `logs`,
