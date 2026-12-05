@@ -37,6 +37,11 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    created_at)` (`store.FlagStaleBySource`, #147). Comparing against `last_confirmed_at` means a **confirmed**
    edge isn't re-flagged until the source changes *again* (no loop). Flags for review only — `Confirm` clears
    it; nothing is superseded automatically. Manual `flag_stale` still works alongside.
+> **"Human" here means a reviewer, not a pipeline.** The invariant is that nothing merges, splits or
+> retires itself: every change is an explicit call naming the ids. Since 2026-12-05 an agent on a
+> Layer-1 deployment can make those calls over MCP, the same as a person in the WebUI. Destructive
+> operations (erase, namespace deletion, retention sweep) remain CLI-only.
+
 4. **Conflict detection** — surface contradictions (same `from`+`type`, different targets) for human
    resolution, carrying both edge ids. Node/edge `type` is **normalized on write** (`core.normalizeType`:
    case + separators folded, `writes-to`/`writesTo` → `writes_to`; synonyms untouched — #156) so a

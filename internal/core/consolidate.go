@@ -46,6 +46,11 @@ type ConsolidationReport struct {
 	// current edge, candidates for cleanup or a fresh link.
 	Aging   []model.Edge `json:"aging"`
 	Orphans []model.Node `json:"orphans"`
+	// EndpointNames maps a node id to its canonical name for every endpoint of the
+	// edges in Stale, Aging and the split candidates. Edges carry ids only,
+	// and a reviewer — human or agent — cannot judge "confirm or retire?" from an
+	// id, so the lookup belongs here rather than in each client.
+	EndpointNames map[string]string `json:"endpoint_names,omitempty"`
 }
 
 // EdgeStaleAge is how long an edge may go without confirmation before the
@@ -55,7 +60,7 @@ const EdgeStaleAge = 180 * 24 * time.Hour
 
 // Consolidate runs the librarian pass over the graph (small, not the corpus):
 // merge candidates, conflicts, staleness flags, split, and rollup candidates. It
-// only proposes; ApplyMerge/Supersede/Confirm apply the human decisions (§11).
+// only proposes; ApplyMerge/Supersede/Confirm apply a reviewer's decisions (§11).
 // With refresh=true it first re-flags edges whose source changed — the one WRITE
 // (§8.3, #147, review-only, reversible via Confirm) — so the read-only WebUI GET
 // passes false and only the operator path (CLI / scheduled pass) refreshes; the
@@ -154,7 +159,31 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 		splits = append(splits, SplitCandidate{Node: *node, Edges: evs})
 	}
 
-	return &ConsolidationReport{MergeGroups: merges, Splits: splits, Conflicts: conflicts, Stale: stale, Rollups: rollups, Aging: aging, Orphans: orphans}, nil
+	// Resolve the endpoints of the flagged edges in one round-trip (the per-id
+	// cache above already holds the conflict and split endpoints).
+	missing := make([]string, 0, 2*(len(stale)+len(aging)))
+	for _, e := range append(append([]model.Edge{}, stale...), aging...) {
+		for _, id := range []string{e.FromID, e.ToID} {
+			if _, ok := names[id]; !ok {
+				names[id] = ""
+				missing = append(missing, id)
+			}
+		}
+	}
+	if len(missing) > 0 {
+		resolved, err := store.NodeNamesByIDs(ctx, c.pool, missing)
+		if err != nil {
+			return nil, fmt.Errorf("resolve edge endpoints: %w", err)
+		}
+		for id, name := range resolved {
+			names[id] = name
+		}
+	}
+
+	return &ConsolidationReport{
+		MergeGroups: merges, Splits: splits, Conflicts: conflicts, Stale: stale,
+		Rollups: rollups, Aging: aging, Orphans: orphans, EndpointNames: names,
+	}, nil
 }
 
 // ApplyMerge merges the drop node into the keep node: its edges are repointed,

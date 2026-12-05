@@ -12,7 +12,6 @@ internal/core/consolidate_test.go
 internal/core/ingest_test.go
 internal/core/ingest.go
 internal/core/ops_test.go
-internal/mcpserver/mcpserver.go
 internal/plugins/anthropic/anthropic.go
 internal/plugins/github/github.go
 internal/plugins/gmail/gmail.go

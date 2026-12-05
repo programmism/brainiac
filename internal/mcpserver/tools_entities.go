@@ -1,4 +1,5 @@
 // Entity tools: get_node, rollup, supersede, disambiguate.
+
 package mcpserver
 
 import (

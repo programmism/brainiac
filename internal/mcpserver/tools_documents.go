@@ -1,4 +1,5 @@
 // Document and proposal tools: add_document, ingest, proposals, review_proposal.
+
 package mcpserver
 
 import (

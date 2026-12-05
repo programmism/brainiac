@@ -122,11 +122,12 @@ func run() error {
 	}
 	// MCP over streamable HTTP (#440), opt-in via MCP_HTTP. Config validation
 	// guarantees AuthToken is set and no principals are configured here, so this is
-	// a single Layer-1 surface gated by the bearer token in server.New. nil importFn
+	// a single Layer-1 surface gated by the bearer token in server.New. No Import
 	// omits only the ingest tool over HTTP (stdio MCP + CLI keep it, v1 scope).
+	// Logs is this process's ring buffer, the same one the WebUI's Logs tab reads.
 	var mcpHandler http.Handler
 	if cfg.HTTP.MCP {
-		mcpSrv := mcpserver.New(c, nil, nil)
+		mcpSrv := mcpserver.New(c, mcpserver.Options{Logs: logs})
 		mcpHandler = mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return mcpSrv }, nil)
 		log.Printf("MCP over HTTP ON: POST/GET /mcp behind AUTH_TOKEN — clients can register an HTTP transport that auto-reconnects (#440)")
 	}

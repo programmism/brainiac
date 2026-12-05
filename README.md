@@ -70,7 +70,8 @@ Brainiac never writes prose; it retrieves, the agent synthesizes.
 - 💬 **Chat-driven capture** — tell your agent "save this" and it lands with its links.
 - 🔌 **MCP server** — plug into any MCP agent; tools: `search`, `recall`, `remember`,
   `link`, `get_node`, `rollup`, `disambiguate`, `supersede`, `add_document`, `ingest`,
-  `proposals`, `review_proposal`.
+  `proposals`, `review_proposal`, plus the operator set (`health`, `system_status`,
+  `graph`, `logs`, `consolidate`, `merge`, `split`, `edge_status`) on a Layer-1 deployment.
 - 🗂️ **Multi-project memory** — one instance, many projects; same-named entities stay
   distinct, recall focuses on the project you're in. See [multi-project](#multi-project-memory).
 - 📥 **Connectors** — Markdown folders (auto-imported) and Notion, sharing one corpus.
@@ -269,7 +270,9 @@ New to the verbs? **[Concepts & Workflows](docs/concepts-and-workflows.md)** exp
 and what each does / when to use it.
 
 - **MCP tools:** `search` · `recall` · `remember` · `link` · `get_node` · `rollup` ·
-  `disambiguate` · `supersede` · `add_document` · `ingest` · `proposals` · `review_proposal`
+  `disambiguate` · `supersede` · `add_document` · `ingest` · `proposals` · `review_proposal` ·
+  operator-only: `health` · `system_status` · `graph` · `logs` · `consolidate` · `merge` ·
+  `split` · `edge_status`
 - **CLI (`kb` / `./brainiac`):** `search` · `recall` · `remember` · `link` · `node` ·
   `rollup` · `disambiguate` · `supersede` · `import` · `consolidate` · `merge` · `split` ·
   `retire-edge` · `confirm` · `flag-stale` · `export` · `namespace` · `audit` · `reembed` ·

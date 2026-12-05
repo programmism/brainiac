@@ -63,6 +63,13 @@ commands — same functions underneath.
 | `ingest(source, opts)` | connector → select → chunk → embed → store |
 | `health()` | Metrics (§9) |
 
+**Client surfaces.** Every operation above is reachable from the CLI. MCP carries the memory verbs
+always, and — on a Layer-1 deployment only — the operator set (`health`, `system_status`, `graph`,
+`logs`, `consolidate`, `merge`, `split`, `edge_status`), so an agent can diagnose and curate the memory
+it writes into. Under hard isolation those are withheld, as the HTTP API already withholds the same
+writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
+delete/handoff, retention sweep) are CLI-only on every deployment.
+
 **Retrieval flow (`recall`):** vector search → entity nodes (lexical name/alias match + precision-gated
 `summary_embedding` neighbors, §10) → traverse edges in relevance order → join raw chunks by `source_uri`
 → Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without

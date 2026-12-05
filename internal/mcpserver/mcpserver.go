@@ -33,15 +33,27 @@ func parseAsOf(s string) (time.Time, error) {
 // plugin-agnostic; nil disables the ingest tool.
 type ImportFunc func(ctx context.Context, source, target, project string) (core.IngestStats, error)
 
-// New builds an MCP server exposing search/remember/link/recall/supersede (and
-// ingest, if importFn is set) over the given core.
-// principal, when non-nil, is the single hard-isolation identity this stdio
-// process runs as (#120): a receiving middleware binds it to every tool call's
-// context so core walls reads / pins writes. Nil = Layer 1.
-func New(c *core.Core, importFn ImportFunc, principal *core.Principal) *mcp.Server {
+// Options is the app wiring New needs beyond the core: what the deployment can
+// do, not what the tools do.
+type Options struct {
+	// Import runs an ingest; nil omits the ingest tool.
+	Import ImportFunc
+	// Principal, when non-nil, is the single hard-isolation identity this process
+	// runs as (#120): a receiving middleware binds it to every tool call's context
+	// so core walls reads / pins writes. Nil = Layer 1.
+	Principal *core.Principal
+	// Logs is the process's in-memory log ring; nil omits the logs tool. Only the
+	// HTTP process has one.
+	Logs LogSource
+}
+
+// New builds an MCP server over the given core: the memory verbs always, plus
+// ingest and the operator tools the deployment allows (see Options).
+func New(c *core.Core, opts Options) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "brainiac", Version: core.Version}, nil)
 
-	if principal != nil {
+	if opts.Principal != nil {
+		principal := opts.Principal
 		s.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
 			return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
 				return next(core.WithPrincipal(ctx, principal), method, req)
@@ -99,11 +111,11 @@ func New(c *core.Core, importFn ImportFunc, principal *core.Principal) *mcp.Serv
 		Description: "Store a document's text into the searchable memory (chunked + embedded). Use when you've read content elsewhere — e.g. a Notion page via your own integration, or a web page — and want it searchable/recall-able later. Give a stable source_uri (the page URL) for citation; re-adding the same source_uri updates it.",
 	}, addDocumentTool(c))
 
-	if importFn != nil {
+	if opts.Import != nil {
 		mcp.AddTool(s, &mcp.Tool{
 			Name:        "ingest",
 			Description: "Import documents into the memory. source is 'notion', 'slack', 'github', 'gdrive', 'linear', or 'markdown'; target is a Notion page URL/id or a path (empty = the whole source). Use this when the user shares a doc link or asks to import.",
-		}, ingestTool(importFn))
+		}, ingestTool(opts.Import))
 	}
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -116,7 +128,67 @@ func New(c *core.Core, importFn ImportFunc, principal *core.Principal) *mcp.Serv
 		Description: "Approve or reject a pending extraction proposal. kind is 'node' or 'edge'; approve promotes it into the live memory, reject retires it. Approving an edge also promotes its endpoints.",
 	}, reviewProposalTool(c))
 
+	addOperatorTools(s, c, opts)
+
 	return s
+}
+
+// addOperatorTools registers the WebUI's operator surface — inspect the
+// deployment, run the librarian pass, apply its proposals — so an agent can do
+// what today needs a browser.
+//
+// Layer 1 only. Under hard isolation (#120) these are omitted: the reports and
+// metrics count the whole corpus, edges are not namespace-scoped, and the HTTP
+// API already withholds the same writes and /logs from a per-token principal
+// (#268). Destructive operations (erase, namespace delete/handoff, retention
+// sweep) stay off MCP entirely and remain CLI-only, so an agent cannot delete
+// memory mid-conversation.
+func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
+	if opts.Principal != nil {
+		return
+	}
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "health",
+		Description: "Corpus and graph health: how many chunks, entities and relationships exist, how many are historical or stale, and how deep the review queue is. Use it to sanity-check the memory before trusting a thin recall.",
+	}, healthTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "system_status",
+		Description: "Operational status of the deployment: ok/warn/critical with the warnings behind it, uptime, memory against the container limit, database size and connection saturation. Use it when calls are slow or failing.",
+	}, systemStatusTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "graph",
+		Description: "A bounded snapshot of the knowledge graph — entities and the relationships between them — for an overview of what the memory holds. For a single entity use get_node; to answer a question use recall.",
+	}, graphTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "consolidate",
+		Description: "Run the librarian pass and report what needs curating: duplicate entities to merge, conflicting relationships, stale and aging edges, orphans, entities worth splitting or rolling up. Proposals only — apply them with merge, split, edge_status, rollup or supersede.",
+	}, consolidateTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "merge",
+		Description: "Fold a duplicate entity into the one to keep: its relationships and aliases move over. Use after consolidate (or remember) reports duplicate candidates, and only when they are genuinely the same thing — if they are two things sharing a name, disambiguate or split instead.",
+	}, mergeTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "split",
+		Description: "Separate a conflated entity into scoped children along a new identity axis (e.g. env=prod/staging), routing each relationship to the child it belongs to. The heavier sibling of disambiguate, which moves a whole entity to one value.",
+	}, splitTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "edge_status",
+		Description: "Confirm a relationship as still true, flag it stale for review, or retire it (kept as history, not deleted). Use retire to resolve a conflict by keeping the winning relationship.",
+	}, edgeStatusTool(c))
+
+	if opts.Logs != nil {
+		mcp.AddTool(s, &mcp.Tool{
+			Name:        "logs",
+			Description: "Recent server log lines (secrets redacted) from the running app, newest last. Use it to diagnose a failing ingest or a slow call without shell access to the container.",
+		}, logsTool(opts.Logs))
+	}
 }
 
 // untrustedTag surfaces only the "untrusted" flag on a chunk (#273): trusted /

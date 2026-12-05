@@ -1,4 +1,5 @@
 // Capture and retrieval tools: search, remember, link, capture, recall.
+
 package mcpserver
 
 import (

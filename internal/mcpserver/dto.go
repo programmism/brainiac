@@ -1,4 +1,5 @@
 // Data-transfer objects for the MCP tools: the argument and result shapes clients see.
+
 package mcpserver
 
 import "github.com/programmism/brainiac/internal/model"
