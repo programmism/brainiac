@@ -1,7 +1,6 @@
 # Files over the 250-line cap that predate the rule (CLAUDE.md "File size: 250 lines").
 # A ratchet: split a file, then delete its line here. Never add to this list without a reason in the PR.
 
-cmd/cli/commands.go
 cmd/http/main.go
 internal/chunk/chunk_test.go
 internal/chunk/chunk.go
