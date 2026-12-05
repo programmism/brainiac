@@ -1,13 +1,6 @@
 # Files over the 250-line cap that predate the rule (CLAUDE.md "File size: 250 lines").
 # A ratchet: split a file, then delete its line here. Never add to this list without a reason in the PR.
 
-internal/chunk/chunk_test.go
-internal/chunk/chunk.go
-internal/core/batch_test.go
-internal/core/consolidate_test.go
-internal/core/ingest_test.go
-internal/core/ingest.go
-internal/core/ops_test.go
 internal/plugins/anthropic/anthropic.go
 internal/plugins/github/github.go
 internal/plugins/gmail/gmail.go
