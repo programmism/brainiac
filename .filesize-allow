@@ -4,8 +4,6 @@
 cmd/http/main.go
 internal/chunk/chunk_test.go
 internal/chunk/chunk.go
-internal/config/config_test.go
-internal/config/config.go
 internal/core/batch_test.go
 internal/core/consolidate_test.go
 internal/core/ingest_test.go
