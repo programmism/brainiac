@@ -1,5 +1,5 @@
 # Brainiac — developer tasks. See SYSTEM.md §3.
-.PHONY: help fmt lint test build tidy up down
+.PHONY: help fmt lint test test-db size build tidy up down
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 LDFLAGS := -X github.com/programmism/brainiac/internal/core.Version=$(VERSION)
@@ -14,8 +14,14 @@ fmt: ## Format code
 lint: ## Run golangci-lint
 	golangci-lint run
 
-test: ## Run tests
+test: ## Run tests (DB-gated ones skip without DATABASE_URL)
 	go test ./...
+
+test-db: ## Run the full suite against a throwaway Postgres (never the live stack)
+	./scripts/test-isolated.sh $(PKG)
+
+size: ## Fail on files over the 250-line cap
+	./scripts/check-file-size.sh
 
 build: ## Build all binaries into bin/
 	go build -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...

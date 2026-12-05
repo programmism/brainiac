@@ -29,6 +29,8 @@ jobs:
           fi
       - name: go vet
         run: go vet ./...
+      - name: file size cap
+        run: ./scripts/check-file-size.sh
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v7
         with:

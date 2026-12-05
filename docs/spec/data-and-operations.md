@@ -1,0 +1,73 @@
+# Data model & core operations
+
+Chunks / nodes / edges, provenance, and the operation set every client forwards to.
+
+Part of the [system specification](../../SYSTEM.md). Section numbers (§) are stable — code and docs cite them.
+
+## 5. Data model (domain-neutral)
+
+Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` (mirrors PRD Appendix A).
+
+- **`chunks` (Layer 1)** — `id, text (raw, always stored), embedding halfvec(768), source_uri,
+  source_locator jsonb, quality_score, tier(hot|cold), content_hash, discriminators jsonb, scope_key text,
+  created_at, source_modified_at`. HNSW cosine index on `embedding WHERE tier='hot'`. `scope_key` (empty =
+  global) carries the same identity scope as nodes so the retrieval lens can restrict search to a project +
+  global (#119).
+  - *Raw text is mandatory:* needed to answer, and to **re-embed on model change without re-reading
+    sources** (§7 optimization).
+- **`nodes` (Layer 2)** — `id, canonical_name, aliases[], type, summary text, summary_embedding halfvec(768),
+  rollup text, status(current|historical), discriminators jsonb, scope_key text, created_at, last_confirmed_at`.
+  `rollup` is a curated "current state of X" synthesis over a hub node's edge history (#198) — descriptive
+  prose, not identity, so it never affects dedup.
+  `summary` is the human-readable description; `summary_embedding` is derived from it and powers semantic
+  dedup. Unlike the vector, the text is returned to clients so a recalled/looked-up entity can describe and
+  cite itself (#181, Tier 3); pre-Tier-3 nodes stay NULL until re-remembered. **Node identity = `canonical_name` + `discriminators`**
+  (the identity-bearing axes: `project`, `env`, …; empty = global/shared). `scope_key` is their canonical
+  serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
+  entities in different projects stay distinct while universal ones accrue globally (#117, §12).
+- **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
+  superseded_at, created_at, last_confirmed_at`. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
+  matching column on `nodes`) is the **valid-time** stamp — set when the row flips to historical — that lets
+  memory be queried *as of* a past date (#200); NULL for current rows and for rows retired before valid-time
+  existed.
+
+**Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
+memory of *decisions*, not a fact dump.
+
+**Supersession, not deletion:** changed decisions add a `supersedes` edge and mark the old node/edge
+`status='historical'`. "Why we changed our minds" is the most valued content for onboarding.
+
+**`namespace_usage` (counters)** — `(project, nodes, chunks)`, an O(1) per-namespace row count maintained
+in-transaction by triggers on `nodes`/`chunks` (#229). It exists so the write-time storage quota check
+(#186) is a primary-key lookup instead of a `count(*)` aggregate that grows with the namespace. The triggers
+mirror actual row INSERT/DELETE 1:1 — and an UPDATE trigger nets a re-scope that moves a row's generated
+`project` (guarded by `HAVING sum(delta) <> 0`, so unrelated updates never touch the counter) — so the
+counters stay exactly equal to `count(*)`; `count(*)` remains the source of truth for the migration's
+backfill and reconciliation.
+
+## 6. Core operation set (the shared API)
+
+Every client calls these; no client reimplements them. Surfaced as MCP tools, REST endpoints, and CLI
+commands — same functions underneath.
+
+| Operation | Purpose |
+|---|---|
+| `search(query, k, filters)` | Vector search Layer 1 (hot tier) → chunks + provenance |
+| `remember(node)` | Upsert node with semantic dedup check (flags dups, never auto-merges) |
+| `link(from, type, to, why, source, author)` | Insert edge with rationale + provenance |
+| `recall(query)` | Vector search + graph traversal (incl. `supersedes` history) + join raw chunks → cited evidence bundle |
+| `supersede(old, new)` | Replacement-not-deletion |
+| `flag_stale(edge)` / `confirm(edge)` | Staleness lifecycle |
+| `propose_merges()` | Dedup candidates for consolidation |
+| `consolidate(options)` | The librarian pass (§8) |
+| `ingest(source, opts)` | connector → select → chunk → embed → store |
+| `health()` | Metrics (§9) |
+
+**Retrieval flow (`recall`):** vector search → entity nodes (lexical name/alias match + precision-gated
+`summary_embedding` neighbors, §10) → traverse edges in relevance order → join raw chunks by `source_uri`
+→ Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
+a source is a quality bug.**
+
+**Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
+`remember`/`link` → core upserts node(s) + edge (with `why`, provenance, author) in one transaction. No
+pipeline LLM; the "extraction" is the chat itself.

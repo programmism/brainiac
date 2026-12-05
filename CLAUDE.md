@@ -1,14 +1,29 @@
 # Brainiac — Project Rules
 
-## System Specification
+## Finding your way (read this first, not the whole tree)
 
-**Read [SYSTEM.md](SYSTEM.md) before working on any task.** It describes how the system works, the
-architecture, technology decisions and *why* we made them, the data model, thresholds, and expected
-behavior. Use it to understand context when debugging or implementing.
+**Start at [docs/INDEX.md](docs/INDEX.md)** — it maps every task to the few files that answer it.
+**[SYSTEM.md](SYSTEM.md) is an index too:** it routes §1–§12 to one spec file each under `docs/spec/`,
+all under 250 lines. Open the section your task needs; don't read them all.
 
-**Keep SYSTEM.md up to date — in the same PR as the change.** When you add, change, or remove a feature,
-update the relevant section and add a dated line to the Decision Log (§10). When fixing a bug, document
-the constraint or edge case if not already covered. Code says *what*; SYSTEM.md says *why*.
+Dated history lives in [docs/decisions/log/](docs/decisions/log/INDEX.md), split by topic — the index
+line usually tells you whether you need the entry at all.
+
+**Keep it current — in the same PR as the change.** When you add, change, or remove a feature, update
+the owning `docs/spec/` file and append a decision entry:
+
+- `### YYYY-MM-DD — Title (#issue)` at the top of the matching topic file in `docs/decisions/log/`,
+- plus its one line in [docs/decisions/log/INDEX.md](docs/decisions/log/INDEX.md).
+
+When fixing a bug, document the constraint or edge case if it isn't covered. Code says *what*; the spec
+says *why*.
+
+## File size: 250 lines
+
+**No source or doc file over 250 lines.** Long files force every agent to load context it doesn't need.
+Split by feature into same-package files (`server_api.go`, `server_auth.go`), keep the split commit a
+pure move, and give each new file a one-line header comment saying what it owns. The same cap applies to
+docs: a growing guide becomes a folder with an index.
 
 ## Core rule: logic lives in the core
 
@@ -43,8 +58,10 @@ between cases — you only provide an empty database.
 or a `docker compose up --build` that recreates `app`, **kills the deployment *and* the MCP server** —
 and pointing tests at its DB on `:5432` pollutes real data. Don't do either for testing.
 
-**Correct pattern — a throwaway, isolated Postgres on a spare port** (mirrors CI: `pgvector/pgvector:pg16`,
-db `brainiac_test`, user/pass `postgres`):
+**Use `make test-db`** (or `make test-db PKG=./internal/core`). It wraps the correct pattern below — a
+throwaway Postgres on a spare port, mirroring CI — and tears the container down afterwards.
+
+Under the hood (`scripts/test-isolated.sh`):
 
 ```bash
 docker run -d --rm --name brainiac-test-db \

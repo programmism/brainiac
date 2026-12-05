@@ -1,0 +1,173 @@
+# Decision log — Storage & scale
+
+Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+
+### 2026-07-19 — Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale
+
+P2).** Investigated true `nodes`/`edges` partitioning by `status` and found it breaks a core invariant on
+each table (both Postgres limitations, not effort): (1) a partitioned `nodes` can't keep `nodes.id`
+table-level unique, so the `edges→nodes` **FK can't be enforced**; (2) the "one current edge per
+(from,to,type)" **partial** unique index can't be a parent-level index on a partitioned `edges`, so
+`InsertEdge`'s atomic `ON CONFLICT … WHERE status='current'` upsert (the idempotency behind `link`)
+**breaks**. Partitioning and "keep integrity + the atomic edge upsert" are mutually exclusive here. The
+practical goal is already met without compromise by #230 (current-tier partial indexes → small hot index)
++ #385 (`kb compact` → reclaim heap bloat). Decision recorded in **ADR 0004**; at genuinely huge history
+(≫10M rows) the sound path is app-level `*_archive` tables + `UNION` in the history read paths, not
+partitioning. `kb partition` is **not** added; #418 closed as superseded.
+
+### 2026-07-18 — `kb compact` maintenance command; declarative partitioning deferred (#385, scale P2)
+
+#385 asked for current/historical table partitioning to bound heap bloat. A full declarative-partition
+conversion is a table rewrite whose real risk is *correctness* (faithfully recreating every index, unique
+constraint, and FK — a partitioned table also forces the partition key into every unique index), not data
+size — and #230's current-tier partial indexes already keep the hot path small. So at the current scale
+the rewrite is high-risk / low-value. Shipped instead a safe, verifiable slice: `kb compact` reports the
+current vs historical split and runs a plain (non-blocking) `VACUUM (ANALYZE)` on chunks/nodes/edges to
+reclaim the dead-tuple space superseded rows leave behind and refresh planner stats — good to run after
+`sweep-retention`. `store.VacuumAnalyze` uses the simple query protocol (VACUUM can't run in pgx's
+extended-protocol implicit transaction). True declarative partitioning is deferred to #418 — a
+maintenance-window rewrite to revisit only when the historical tail is large (10M+ rows).
+
+### 2026-07-18 — Current-tier partial indexes to cap the hot working set (#230, scale P1 — safe slice)
+
+Supersession never deletes (status flips `current`→`historical` and the row stays), so the full
+`edges_from_idx`/`edges_to_idx` (0001) and `nodes_project_idx` (0011) index every historical/proposed row
+too and grow without bound — while almost every read wants only the current tier (graph traversal
+`(from_id=$1 OR to_id=$1) AND status='current'`, consolidation's `from_id=$1 AND status='current'`, the
+current-node scan in `ListGraph`). Migration 0019 adds **partial** indexes `WHERE status='current'` on
+`edges.from_id`, `edges.to_id`, `nodes.project`, so the hot index stays the size of *live* memory
+regardless of history depth. Also indexed `superseded_at WHERE NOT NULL` on both tables (historical rows
+only) for as-of reconstruction (#200) and the retention sweep (#363). Additive — the full indexes remain
+for all-status paths (erase, as-of over historical); the planner picks the smaller partial index for
+current-filtered queries. Plain `CREATE INDEX` (not `CONCURRENTLY`, illegal inside `applyOne`'s
+BEGIN/COMMIT) — a brief lock, fine for an expand migration at boot on a fresh/small DB. Real declarative
+table partitioning (current/historical split) needs a table rewrite / `pg_partman`, too risky to
+auto-apply at boot — follow-up #385.
+
+### 2026-07-18 — On-demand cold-tier search (#365, scale P2)
+
+#231 archives aged chunks to the cold tier
+but `SearchChunks`/`SearchChunksLexical` hard-coded `tier = 'hot'`, so cold content was unsearchable without
+re-promotion. Threaded an `includeCold` flag through `core.Search` → `hybridSearch` → both store search
+funcs (a `tierPredicate` helper drops the hot filter when set), so an operator can search the archive
+on-demand — a **sequential scan, no vector index, documented as slower** (the cold tier has no HNSW). Recall
+stays hot-only. Surfaced via `kb search --include-cold`, the MCP `search` tool's `include_cold` arg, and
+`GET /api/search?include_cold=true`; results already carry `tier`, and the CLI tags cold hits `[cold]`.
+DB-gated test (a demoted chunk is invisible to the default search but returned, tagged cold, with
+include-cold). An optional cold HNSW index (queryable cold without a scan, at RAM cost) stays a noted
+future option in #365's thread.
+
+### 2026-07-18 — Automated hot→cold demotion policy (#231, scale P2)
+
+Tiering was promote-only —
+`SetChunkTier` existed but nothing auto-demoted, so the hot vector index only ever grew (against the §9 ★
+RAM ratio). Added an **opt-in, age-based** policy: `store.DemoteStaleHotChunks(olderThan)` +
+`core.SweepColdTier(maxHotAge)` archive hot chunks created before the window to cold, exposed as
+`kb sweep-tiers` (run periodically on a large KB). Config `tiering.max_hot_age` (Go duration, env
+`TIERING_MAX_HOT_AGE`; empty/0 = disabled, validated positive). Demoted chunks **keep their text +
+embedding** and leave only the default hot search path — cold is **archival, re-promotable**, not deleted.
+Audited (`sweep_cold_tier`). DB-gated test (a backdated chunk demotes, a recent one stays hot, and the
+demoted chunk drops out of hot search). The **on-demand cold-search path** (query the archive when hot
+misses) is the follow-up #365; cold remains reachable today via re-promotion / a reindex that includes it.
+
+### 2026-07-18 — HNSW build params as config + online reindex (#233, scale P2)
+
+Both HNSW indexes were
+created in migrations with pgvector's defaults (`m=16`, `ef_construction=64`), which under-build recall at a
+10M+ tier — and the params are baked into `CREATE INDEX`, unreadable from runtime config. Added
+`index.hnsw_m` / `index.hnsw_ef_construction` config (env `HNSW_M` / `HNSW_EF_CONSTRUCTION`, validated to
+pgvector's ranges m∈[2,100], ef_construction∈[4,1000] and ef_construction ≥ 2·m) plus a `kb reindex`
+command backed by `store.ReindexHNSW`, which rebuilds both indexes **online** (`CREATE INDEX CONCURRENTLY`
+a replacement → `DROP` old → `RENAME`), so search never runs unindexed and no write lock is taken. Since
+historical migrations can't be re-parametrized, reindex is the apply path; `REINDEX` alone keeps the old
+params, so it's only for *changing* them. Idempotent (drops a leftover temp first) and preserves the
+partial-index predicates (`tier='hot'`, `status='current'`). DB-gated store test (reloptions reflect the
+new params on both indexes; the `WHERE` predicate survives) + config validation test.
+
+### 2026-07-18 — Incremental per-namespace usage counters (#229, scale P1)
+
+`checkNodeQuota` /
+`checkChunkQuota` ran `SELECT count(*) WHERE project = $1` on *every* write — a filtered aggregate whose
+cost grows with the namespace even with the `project` index (#226). Added a `namespace_usage(project,
+nodes, chunks)` table maintained in-transaction by statement-level triggers (with transition tables, so a
+bulk delete is one grouped update, not N) on `nodes`/`chunks` INSERT/DELETE plus UPDATE (a disambiguate
+re-scope moves a row's generated `project`; Postgres forbids a column list alongside transition tables, so
+the UPDATE trigger fires on every update but `HAVING sum(delta) <> 0` makes an update that doesn't move
+`project` a no-op that never touches the counter). The quota check is now a
+primary-key lookup (`store.NamespaceUsage`), reading the caller's own uncommitted inserts inside a link tx
+so the two-endpoint case still counts correctly. Because the triggers mirror row INSERT/DELETE exactly, the
+counters stay equal to `count(*)` across every code path (remember/ingest/merge/split/prune/handoff);
+`count(*)` stays the source of truth for the migration backfill and a reconciliation assertion. The handoff
+emptiness precondition keeps using the authoritative `count(*)`. DB-gated store test (insert/delete/
+re-scope/bulk-delete/backfill all match `count(*)`); the existing `quota_test.go` covers enforcement. All
+test truncations now reset `namespace_usage` too (TRUNCATE doesn't fire the DELETE triggers).
+
+### 2026-07-17 — Postgres tuning-at-scale guide (#232, scale P2)
+
+`pgxpool` was fully defaulted and
+there was no guidance for the churn Brainiac generates. Added a **"Tuning Postgres at scale"** section to
+`operations.md`: (1) **autovacuum** — supersede/merge flip rows `current→historical` and ingest deletes
+stale chunks, so per-table `autovacuum_vacuum_scale_factor = 0.05` on `chunks`/`nodes`/`edges` keeps dead
+tuples in check; (2) **HNSW maintenance** — `REINDEX INDEX CONCURRENTLY` the partial hot-tier/summary
+vector indexes after big re-embeds, watching `brainiac_vector_index_bytes` vs the ★ ½-RAM ratio; (3)
+**PITR** — `wal_level`/`archive_mode`/`archive_command` + `pg_basebackup` for point-in-time recovery beyond
+the daily `pg_dump`. The **pool-sizing** and **PgBouncer** knobs from #232 were documented with #253
+(managed-postgres.md, `pool_max_conns` in the DSN). Docs only.
+
+### 2026-07-15 — Per-namespace storage quotas (#186, part of #120)
+
+A principal's namespace can cap
+its row counts: `max_nodes` / `max_chunks` on the principal (0 = unlimited). Enforced in the core at write
+time against the live count — `checkNodeQuota` before a *new* node in remember/link (so a link between two
+existing nodes at cap still succeeds, only new endpoints count), `checkChunkQuota` in ingest *after* the
+stale-chunk delete (a re-ingest that replaces content isn't wrongly rejected). Over-cap writes return
+`ErrQuotaExceeded`. No principal or a 0 cap = unlimited (Layer 1 unchanged). **Rate limiting** (requests/s)
+is deliberately out of scope here — it belongs at the proxy/middleware layer, orthogonal to the storage
+quota; #186 covers the row-count half. DB-gated tests in `internal/core/quota_test.go`.
+
+### 2026-07-15 — Migration numbering convention: next number = highest existing prefix + 1; never
+
+reuse a prefix.** `0006_node_summary.sql` shipped alongside the pre-existing `0006_proposed_status.sql`
+— two `0006_*` files. It *runs* (Migrate keys `schema_migrations` by full filename, and the two alter
+independent objects), but a reused number is confusing and, worse, **unrenamable after shipping**: on
+any DB that already recorded the file, renaming it makes Migrate re-run its `ADD COLUMN` and fail
+"already exists". Concrete bite: a DB that had applied a superseded branch's `0007_node_summary.sql`
+crash-looped on boot when main's `0006_node_summary.sql` tried to re-add the column; fixed by hand
+(record `0006_node_summary` as applied, drop the stale `0007` row). **Rule going forward:** before
+adding a migration, `ls internal/store/migrations/` and pick one past the highest numeric prefix — never
+reuse a number, even across parallel branches (rebase/renumber before merge if two branches both grab N).
+
+### 2026-07-01 — Edge uniqueness (#71): migration 0003 adds a partial unique index on current edges
+
+`(from_id,to_id,type) WHERE status='current'` (dedups any pre-existing first). `InsertEdge` is now an
+**upsert** — a repeated `link` refreshes the rationale/provenance instead of creating a duplicate.
+`RepointEdges` (merge) is conflict-safe: colliding edges are marked historical rather than duplicated.
+DB-gated test: re-linking returns the same edge id and refreshes `why`. (#71)
+
+### 2026-07-01 — Storage optimizations (#30): `Core.Reembed` rebuilds every chunk's vector from stored
+
+raw text (the embedding-model-upgrade path, no source re-read — §13.5), exposed as `kb reembed`.
+`Core.SetChunkTier` moves chunks hot↔cold (cold excluded from default search — §13.4). Quantization
+progression (halfvec→int8→binary) is documented in [ADR 0003](../0003-cold-tier-at-scale.md);
+schema is already `halfvec`. DB-gated tests (reembed lowers distance; cold hidden from search). (#30)
+
+### 2026-07-01 — Backups (#28): `scripts/backup.sh` (gzipped `pg_dump --clean` through the `db`
+
+container, retention `BACKUP_RETENTION`=14) + `scripts/restore.sh` (confirmed restore) +
+`docs/operations.md` runbook (daily cron). One DB → one consistent snapshot covers graph + vectors +
+provenance (§16). (#28)
+
+### 2026-07-01 — Core schema (`chunks`/`nodes`/`edges`, halfvec(768), HNSW on hot chunks) + a tiny
+
+embedded forward-only migration runner (`internal/store`) landed; `kb migrate` wired; validated in CI
+against the pgvector service (local `go test` skips without `DATABASE_URL`). Chose a ~60-LOC runner
+over goose — no external migration dep, forward-only matches our stable-schema stance. Added pgx as
+the only DB dependency. (#4)
+
+### 2026-07-01 — Data-access layer (#9, PR mislabeled as #8): domain types in `internal/model` (Chunk/Node/Edge); repository
+
+functions in `internal/store` (InsertChunk, SearchChunks by cosine, InsertNode, GetNodeByCanonicalName,
+InsertEdge, ListEdgesFrom) taking a `DBTX` (pool or tx), plus `WithTx` for atomic writes. Embeddings
+sent as text + `::halfvec` cast (no type registration — avoids the fresh-DB boot chicken-egg). Numerics
+cast to `float8` on read to keep pgx scans simple. DB-gated test (CI) covers insert/search/traverse/
+rollback; added pgvector-go. (#8)

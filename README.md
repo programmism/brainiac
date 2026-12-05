@@ -291,28 +291,29 @@ sources ──connectors──▶ core (chunk · select · embed · store · gra
           MCP · WebUI · CLI  (thin clients — no logic of their own)
 ```
 
-> 📖 **[SYSTEM.md](SYSTEM.md)** is the living spec — architecture, every technology
-> decision *and its rationale*, the data model, and a dated decision log. Read it before
-> contributing; update it in the same PR as any change.
+> 📖 **[SYSTEM.md](SYSTEM.md)** indexes the living spec — one short file per section under
+> [docs/spec/](docs/spec/), plus the dated decisions in [docs/decisions/log/](docs/decisions/log/INDEX.md).
+> **[docs/INDEX.md](docs/INDEX.md)** maps a task to the files that answer it. Read what your change
+> touches; update it in the same PR.
 
 **More docs:** [first-run tutorial](docs/first-run.md) · [concepts & workflows](docs/concepts-and-workflows.md) · [laptop](docs/laptop.md) ·
 [agent memory](docs/agent-memory.md) · [operations](docs/operations.md) · [deployment](docs/deployment.md) ·
 [security & threat model](docs/security.md) · [API reference](docs/api.md) · [production readiness](docs/production-readiness.md) ·
-[decision records](docs/decisions/).
+[decision records](docs/decisions/) · [repository index](docs/INDEX.md).
 
 ## Stack
 
 Go 1.25+ · Postgres 16 + pgvector · Ollama (`nomic-embed-text`) · net/http + chi · pgx ·
 cobra · [MCP](https://modelcontextprotocol.io) · Docker Compose · Caddy.
-See [SYSTEM.md §3](SYSTEM.md#3-technology-decisions-and-why) for the *why* behind each.
+See [spec/architecture.md](docs/spec/architecture.md) (§3) for the *why* behind each.
 
 ## Status
 
 **Usable today.** Full core operation set, MCP + CLI + WebUI, connectors, the librarian
 pass, multi-project memory, metrics, backups, and one-command deploy are all in place and
 released (semver `v1.x`). Development continues as GitHub
-[issues](https://github.com/programmism/brainiac/issues); see [SYSTEM.md](SYSTEM.md)'s
-decision log for what changed and why.
+[issues](https://github.com/programmism/brainiac/issues); see the
+[decision log](docs/decisions/log/INDEX.md) for what changed and why.
 
 ## License
 
