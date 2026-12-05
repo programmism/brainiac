@@ -1,12 +1,4 @@
 # Files over the 250-line cap that predate the rule (CLAUDE.md "File size: 250 lines").
 # A ratchet: split a file, then delete its line here. Never add to this list without a reason in the PR.
 
-internal/plugins/anthropic/anthropic.go
-internal/plugins/github/github.go
-internal/plugins/gmail/gmail.go
-internal/plugins/notion/notion.go
-internal/plugins/ollama/extractor.go
-internal/plugins/ollama/ollama.go
-internal/plugins/slack/slack.go
 internal/webui/static/index.html
-README.md

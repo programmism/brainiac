@@ -75,6 +75,8 @@ Logic lives in `internal/core` **only**. `cmd/*`, `internal/server`, `internal/m
 | [api.md](api.md) | The REST surface |
 | [deployment.md](deployment.md) · [managed-postgres.md](managed-postgres.md) · [laptop.md](laptop.md) | Where and how to host it |
 | [operations.md](operations.md) · [runbook.md](runbook.md) | Backups, updates, incident steps |
+| [updating.md](updating.md) | Moving to a new release, scheduling it, rolling back |
+| [faq.md](faq.md) | The questions newcomers ask first |
 | [security.md](security.md) | Tokens, isolation, what is exposed |
 | [production-readiness.md](production-readiness.md) | The hardening history (resolved) |
 
