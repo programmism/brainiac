@@ -59,11 +59,20 @@ controls you only need when the everyday path isn't enough. See "Everyday vs adv
 | **confirm** / **flag-stale** | 2 | Clear / set an edge's "verify me" flag | An edge was flagged stale and you've checked it (or want to flag it) |
 | **proposals** | 2 | List pending nodes/edges the optional local-LLM extractor suggested (empty unless it's enabled) | Reviewing what bulk extraction proposed |
 | **review_proposal** | 2 | Approve (→ live) or reject (→ historical) a proposed node/edge | Curating the extractor's output before it enters the memory |
+| **health** | — | Corpus and graph counts: chunks, entities, edges, how many stale or historical, review-queue depth | Sanity-checking the memory behind a thin recall |
+| **system_status** | — | ok/warn/critical plus uptime, memory against the container limit, database size, connection saturation | Calls are slow or failing |
+| **graph** | — | A bounded snapshot of entities and relationships | An overview of what the memory holds |
+| **logs** | — | Recent server log lines, secrets redacted | Diagnosing a failed ingest without shell access |
 
 `capture`/`search`/`recall`/`remember`/`link`/`supersede`/`disambiguate` are available over **MCP** (Claude
 drives them) and **CLI**. `proposals`/`review_proposal` are on **MCP + WebUI** (the extractor review queue).
-`consolidate`/`merge`/`split`/`retire-edge`/`confirm` are **operator** verbs — the review-and-repair
-surface (CLI + WebUI), not things Claude does mid-conversation.
+
+The **operator** verbs — `consolidate`, `merge`, `split`, `edge_status` (confirm / flag_stale / retire),
+`health`, `system_status`, `graph`, `logs` — are the review-and-repair surface: CLI, WebUI, and **MCP on a
+Layer-1 deployment**, so an agent can tidy and diagnose the memory it writes into. A principal-bound
+(hard-isolation) MCP process does not get them: the reports count the whole corpus and edges are not
+namespace-scoped. **Destructive operations stay CLI-only** — `erase`, namespace delete/handoff, the
+retention sweep — so no agent can delete memory mid-conversation.
 
 ### Everyday vs advanced
 

@@ -79,7 +79,7 @@ func run() error {
 	if principal != nil {
 		log.Printf("hard isolation ON: this process runs as principal %q — reads walled, writes pinned to %q (#120)", principal.Name, principal.Write)
 	}
-	srv := mcpserver.New(c, importFunc(c, cfg), principal)
+	srv := mcpserver.New(c, mcpserver.Options{Import: importFunc(c, cfg), Principal: principal})
 
 	log.Printf("brainiac-mcp %s: serving over stdio", core.Version)
 	return srv.Run(ctx, &mcp.StdioTransport{})

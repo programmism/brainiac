@@ -36,7 +36,8 @@ func (c *Core) RetireEdge(ctx context.Context, edgeID string) error {
 }
 
 // ProposeMerges returns groups of likely-duplicate nodes (by normalized name)
-// for the consolidation queue. Nothing is merged — merges are human-approved.
+// for the consolidation queue. Nothing is merged — a merge is always an explicit
+// call by a reviewer (human or agent), never automatic.
 func (c *Core) ProposeMerges(ctx context.Context) ([][]model.Node, error) {
 	return store.ProposeNodeMerges(ctx, c.pool)
 }

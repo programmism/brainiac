@@ -364,7 +364,7 @@ func TestReadyzDBDownIs503(t *testing.T) {
 // and a valid token gets past auth into the MCP handler (which answers initialize).
 func TestMCPHTTPEndpointBearerGate(t *testing.T) {
 	c := core.New(nil, nil, nil) // initialize handshake needs no DB
-	mcpSrv := mcpserver.New(c, nil, nil)
+	mcpSrv := mcpserver.New(c, mcpserver.Options{})
 	mcpH := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return mcpSrv }, nil)
 	h := New(fakePinger{}, nil, c, Options{AuthToken: "test-token", MCP: mcpH})
 

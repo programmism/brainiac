@@ -32,6 +32,12 @@ full record + relationships, incl. an `as_of` date for its past state), `rollup`
 agent read elsewhere), `ingest` (bulk import via a connector), and `proposals`/
 `review_proposal` (review the local-extractor queue, when enabled).
 
+On a Layer-1 deployment (no per-token principals) the agent also gets the operator set:
+`health`, `system_status`, `graph` and `logs` to see the state of the memory and the
+process, and `consolidate`, `merge`, `split` and `edge_status` to act on what the
+librarian pass finds. Destructive operations are deliberately absent — `erase`,
+namespace deletion and the retention sweep stay in the CLI.
+
 ## 2. The memory instruction (paste into the agent's system prompt / rules)
 Use it **globally** (applies to every conversation) or per-project:
 - **Claude:** account-level *Custom Instructions* = global; a *Project*'s custom

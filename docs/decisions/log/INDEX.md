@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-05` [Operator tools on MCP: the WebUI's operator surface for agents (#450)](clients.md#2026-12-05--operator-tools-on-mcp-the-webuis-operator-surface-for-agents-450)
 - `2026-07-21` [Opt-in HTTP (streamable) MCP transport (#440)](clients.md#2026-07-21--opt-in-http-streamable-mcp-transport-440)
 - `2026-07-18` [One-shot `capture` macro + verb tiering (#281, DX P1)](clients.md#2026-07-18--one-shot-capture-macro--verb-tiering-281-dx-p1)
 - `2026-07-17` [First-run tutorial + troubleshooting (#276, product-docs P0)](clients.md#2026-07-17--first-run-tutorial--troubleshooting-276-product-docs-p0)

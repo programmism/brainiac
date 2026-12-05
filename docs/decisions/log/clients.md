@@ -2,6 +2,37 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-05 — Operator tools on MCP: the WebUI's operator surface for agents (#450)
+
+The WebUI could do eight things MCP could not — `health`, `system_status`, `graph`, `logs`,
+`consolidate`, `merge`, `split`, and the edge lifecycle (confirm / flag-stale / retire) — so curating or
+diagnosing the memory meant a human opening a browser. The core already owned every one of them; only
+the thin MCP adapter was missing. Added them as tools, with `edge_status` folding the three lifecycle
+verbs into one action enum (fewer tools, less context per session) and `consolidate` returning full
+counts plus a bounded sample per section (default 10) so one call answers "is there anything to do"
+without paging the graph.
+
+**Layer 1 only.** `addOperatorTools` returns early when a principal is bound: the reports count the
+whole corpus, edges are not namespace-scoped, and the HTTP API already withholds the same writes and
+`/logs` from a per-token principal (#268). `logs` additionally needs a log ring, which only the HTTP
+process has — the stdio binary logs to its own stderr — so it registers only when one is passed.
+
+**Destructive operations stay off MCP**, as decided for `erase` (2026-07-18, #272): `erase`,
+namespace delete/handoff and the retention sweep remain CLI-only, so an agent cannot delete memory
+mid-conversation. This decision widens the agent surface to *review and repair*, not removal.
+
+**It is a deliberate reversal** of the earlier line that the curation verbs are "operator" verbs an
+agent does not touch mid-conversation. What that line protected — nothing destructive, nothing silently
+automatic — still holds: every one of these tools either reads, or applies a change a caller asked for
+by id, and all of them stay reversible (merge keeps aliases, retire keeps history).
+
+`mcpserver.New` now takes an `Options` struct (`Import`, `Principal`, `Logs`) instead of positional
+arguments, which is what let the log sink in without a fourth parameter. Tests cover the gating in both
+directions and a DB-backed round-trip through flag → consolidate → confirm → merge → retire.
+
+Still open: `ingest` remains unregistered over the HTTP transport, because the import dispatcher and the
+OCR shell-out live in `cmd/mcp`. Sharing them is a separate change.
+
 ### 2026-07-21 — Opt-in HTTP (streamable) MCP transport (#440)
 
 The MCP server was stdio-only
