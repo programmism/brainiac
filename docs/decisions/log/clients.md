@@ -2,6 +2,27 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-06 — Content lint for machine- and account-specific values (#463)
+
+`scripts/check-file-size.sh` kept files readable; nothing checked what was *in* them. Absolute home
+paths, private network addresses, intranet hostnames, credential-shaped strings, issue-tracker keys
+and stray email domains all read fine on the machine that wrote them and are wrong everywhere else.
+
+`scripts/check-content.sh` is the content half, built like the size check: one script, run from CI and
+from git hooks. Built-in rules (`--generic`) are universal shapes and are what CI enforces. Anything
+narrower is per-deployment, so it goes in a word list the script reads from outside the tree
+(`LOCAL_TERMS_FILE`, else `~/.config/brainiac/local-terms.txt`) — keeping a machine's vocabulary out of
+a repository other people clone. Outside `--generic` a missing list is an error, not a silent pass:
+a check that quietly does nothing is worse than no check.
+
+Hooks (`make hooks` → `core.hooksPath=.githooks`) cover the two surfaces CI cannot: staged content
+before it exists as a commit, and the message, which no diff pass sees. `pre-commit` also pins
+authorship to `.github/allowed-email-domains`, so every checkout commits under the same identity.
+
+Deliberate examples opt out per line (`lint-ok:`) or per file (`lint-ok-file:`) with a reason — a
+redactor's own fixtures have to be token-shaped. Documentation placeholders are recognised and skipped,
+so the usual `example.com` / `your-site` spellings need no marker.
+
 ### 2026-12-05 — Every file under the cap: the allow-list is down to the WebUI bundle (#454)
 
 The 250-line cap landed in #449 with an allow-list of 27 files that predated it. Those are now split

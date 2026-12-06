@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-06` [Content lint for machine- and account-specific values (#463)](clients.md#2026-12-06--content-lint-for-machine--and-account-specific-values-463)
 - `2026-12-05` [Every file under the cap: the allow-list is down to the WebUI bundle (#454)](clients.md#2026-12-05--every-file-under-the-cap-the-allow-list-is-down-to-the-webui-bundle-454)
 - `2026-12-05` [Operator tools on MCP: the WebUI's operator surface for agents (#450)](clients.md#2026-12-05--operator-tools-on-mcp-the-webuis-operator-surface-for-agents-450)
 - `2026-07-21` [Opt-in HTTP (streamable) MCP transport (#440)](clients.md#2026-07-21--opt-in-http-streamable-mcp-transport-440)

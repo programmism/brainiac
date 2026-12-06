@@ -23,6 +23,13 @@ test-db: ## Run the full suite against a throwaway Postgres (never the live stac
 size: ## Fail on files over the 250-line cap
 	./scripts/check-file-size.sh
 
+content: ## Lint for machine- and account-specific values
+	./scripts/check-content.sh
+
+hooks: ## Install the repo's git hooks
+	git config core.hooksPath .githooks
+	@echo "hooks installed (core.hooksPath=.githooks)"
+
 build: ## Build all binaries into bin/
 	go build -ldflags "$(LDFLAGS)" -o bin/ ./cmd/...
 

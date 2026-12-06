@@ -121,7 +121,7 @@ func TestAtlassianEnvAutoCreatesSources(t *testing.T) {
 	}
 	// A full Jira trio auto-creates a jira source; a partial Confluence trio does not.
 	t.Setenv("JIRA_BASE_URL", "https://site.atlassian.net")
-	t.Setenv("JIRA_EMAIL", "me@x.com")
+	t.Setenv("JIRA_EMAIL", "me@example.com")
 	t.Setenv("JIRA_TOKEN", "jtok")
 	t.Setenv("CONFLUENCE_BASE_URL", "https://site.atlassian.net/wiki")
 	t.Setenv("CONFLUENCE_EMAIL", "") // missing → no confluence source
@@ -132,7 +132,7 @@ func TestAtlassianEnvAutoCreatesSources(t *testing.T) {
 		t.Fatalf("load: %v", err)
 	}
 	j := c.Source("jira")
-	if j == nil || j.BaseURL != "https://site.atlassian.net" || j.Email != "me@x.com" || j.Token != "jtok" {
+	if j == nil || j.BaseURL != "https://site.atlassian.net" || j.Email != "me@example.com" || j.Token != "jtok" {
 		t.Fatalf("jira source not created from env: %+v", j)
 	}
 	if cf := c.Source("confluence"); cf != nil {

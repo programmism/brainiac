@@ -1,3 +1,4 @@
+// lint-ok-file: token-shaped fixtures are the subject of these tests.
 package logbuf
 
 import (
