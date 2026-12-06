@@ -25,6 +25,13 @@ Split by feature into same-package files (`server_api.go`, `server_auth.go`), ke
 pure move, and give each new file a one-line header comment saying what it owns. The same cap applies to
 docs: a growing guide becomes a folder with an index.
 
+## Content: no machine- or account-specific values
+
+Absolute home paths, private addresses, intranet hostnames, credentials, tracker keys and stray email
+domains do not belong in the tree — use a synthetic value. `make content` checks it; CI runs the
+built-in rules; `make hooks` installs the pre-commit and commit-msg checks. A deliberate example opts
+out with `lint-ok: <why>` on the line, or `lint-ok-file: <why>` near the top of the file.
+
 ## Core rule: logic lives in the core
 
 All logic — search, remember, link, recall, supersede, consolidation, ingest — lives in **one core

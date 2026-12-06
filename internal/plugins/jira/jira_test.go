@@ -22,7 +22,7 @@ func adfDoc(text string) map[string]any {
 }
 
 func TestFetchPaginatesAndParsesADF(t *testing.T) {
-	wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("me@x.com:tok"))
+	wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("me@example.com:tok"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != wantAuth {
 			t.Errorf("auth = %q, want %q", got, wantAuth)
@@ -54,7 +54,7 @@ func TestFetchPaginatesAndParsesADF(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := New("https://site.atlassian.net", "me@x.com", "tok", WithBaseURL(srv.URL), WithHTTPClient(srv.Client()))
+	c := New("https://site.atlassian.net", "me@example.com", "tok", WithBaseURL(srv.URL), WithHTTPClient(srv.Client()))
 	byURI := map[string]string{}
 	for d, err := range c.Fetch(context.Background()) {
 		if err != nil {

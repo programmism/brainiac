@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Content lint over staged changes, plus an authorship check so commits from
+# every checkout carry the same identity. Install with `make hooks`.
+set -eu
+root="$(git rev-parse --show-toplevel)"
+"$root/scripts/check-content.sh" --staged
+
+allowed="$(grep -vE '^[[:space:]]*(#|$)' "$root/.github/allowed-email-domains" | tr -d ' \t' | paste -sd'|' -)"
+for addr in "$(git var GIT_AUTHOR_IDENT | sed -n 's/.*<\(.*\)>.*/\1/p')" \
+            "$(git var GIT_COMMITTER_IDENT | sed -n 's/.*<\(.*\)>.*/\1/p')"; do
+  if ! printf '%s' "${addr#*@}" | grep -qEi "^($allowed)$"; then
+    echo "pre-commit: '$addr' is not in .github/allowed-email-domains." >&2
+    echo "  Set a repository-local identity: git config user.email <address>" >&2
+    exit 1
+  fi
+done

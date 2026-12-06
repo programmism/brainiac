@@ -42,6 +42,14 @@ htmlcov/
 *.dump
 *.sql.gz
 
+# Per-machine artefacts. Evaluation sets and scratch output are built from
+# whatever corpus the machine happens to hold, so they are never shared.
+# `*.local` above matches a suffix, not a directory — these do.
+/eval/local/
+/eval/*.local.json
+/local/
+/scratch/
+
 # Editor / OS
 .idea/
 .vscode/

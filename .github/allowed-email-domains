@@ -1,0 +1,13 @@
+# Email domains that may appear in the tree, in commit authorship, and in
+# commit-message trailers. One per line; '#' comments and blanks ignored.
+# Anything else is flagged by scripts/check-content.sh and the git hooks.
+example.com
+example.org
+example.net
+localhost
+gmail.com
+mail.ru
+users.noreply.github.com
+noreply.github.com
+anthropic.com
+modelcontextprotocol.io

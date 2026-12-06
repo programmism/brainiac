@@ -1,3 +1,4 @@
+// lint-ok-file: synthetic source URLs in table fixtures.
 package mcpserver
 
 import (
