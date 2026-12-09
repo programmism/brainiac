@@ -178,6 +178,8 @@ type Edge struct {
 type ChunkHit struct {
 	Chunk
 	Distance float64 `json:"distance"`
+	// HasDistance distinguishes a measured zero from the zero on lexical-only hits.
+	HasDistance bool `json:"-"`
 	// Scope is the human-readable provenance of this hit ("global" or
 	// "project:NAME"), so clients can mark project vs global results (#143).
 	Scope string `json:"scope"`

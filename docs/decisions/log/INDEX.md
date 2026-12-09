@@ -125,6 +125,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Observability
 
+- `2026-12-09` [Hash queries in recall telemetry](observability.md#2026-12-09--hash-queries-in-recall-telemetry)
 - `2026-07-18` [Request-id in 5xx app logs (#348, observability P2)](observability.md#2026-07-18--request-id-in-5xx-app-logs-348-observability-p2)
 - `2026-07-18` [Snapshot-before-migrate + expand/contract discipline (#261, observability/ops P1)](observability.md#2026-07-18--snapshot-before-migrate--expandcontract-discipline-261-observabilityops-p1)
 - `2026-07-18` [Structured JSON app logger + stdlib bridge (#258, observability P1)](observability.md#2026-07-18--structured-json-app-logger--stdlib-bridge-258-observability-p1)

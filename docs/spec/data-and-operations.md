@@ -75,6 +75,29 @@ delete/handoff, retention sweep) are CLI-only on every deployment.
 → Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
 a source is a quality bug.**
 
+**Recall telemetry.** Each `Core.Recall` call attempts one insert into `recall_log`, including empty
+results and failed calls. The row records its timestamp, requested project (empty for an unscoped
+call), SHA-256 of the trimmed query, success, retrieval latency in microseconds, and counts of chunks,
+nodes, edges, and evidence chunks in the final bundle. `best_distance` is the minimum measured cosine
+distance among returned chunks. It is NULL if none has a measured distance. `bundle_bytes` is the
+UTF-8 byte length of the compact JSON serialization of `RecallResult`, measured before any adapter
+formatting. A failed call has zero counts and NULL distance and size. A serialization failure leaves the
+size NULL. Latency ends before measurement and insertion. The insert has a one-second timeout. Insert
+failures emit a warning and preserve the recall outcome.
+
+Operators can inspect the last 24 hours directly in Postgres. The NULL distance group includes calls
+without a measured distance, and the success flag identifies failed calls in that group.
+
+```sql
+SELECT project, succeeded, round(best_distance::numeric, 1) AS distance_bucket,
+       count(*) AS calls, sum(bundle_bytes) AS total_bytes,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY bundle_bytes) AS p95_bytes
+FROM recall_log
+WHERE at >= now() - interval '24 hours'
+GROUP BY project, succeeded, distance_bucket
+ORDER BY project, succeeded, distance_bucket;
+```
+
 **Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
 `remember`/`link` → core upserts node(s) + edge (with `why`, provenance, author) in one transaction. No
 pipeline LLM; the "extraction" is the chat itself.

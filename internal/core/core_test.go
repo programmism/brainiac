@@ -32,10 +32,10 @@ func TestDiscriminatorsMerge(t *testing.T) {
 	}
 }
 
-// TestEmptyQueryShortCircuits verifies a blank query returns nothing without
-// touching the embedder/DB (covers the MCP path too, #82).
+// TestEmptyQueryShortCircuits verifies a blank query bypasses retrieval
+// (covers the MCP path too, #82).
 func TestEmptyQueryShortCircuits(t *testing.T) {
-	c := New(nil, nil, nil) // nil deps are never reached for a blank query
+	c := New(nil, nil, nil)
 	if hits, err := c.Search(context.Background(), "   ", 5, "", false); err != nil || hits != nil {
 		t.Fatalf("empty search = %v, %v; want nil, nil", hits, err)
 	}

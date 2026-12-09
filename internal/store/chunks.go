@@ -140,6 +140,7 @@ func SearchChunks(ctx context.Context, db DBTX, embedding []float32, k int, scop
 			&contentHash, &h.CreatedAt, &h.SourceModifiedAt, &disc, &h.Trust, &h.Distance); err != nil {
 			return nil, err
 		}
+		h.HasDistance = true
 		if err := decryptInto(&h.Text); err != nil {
 			return nil, err
 		}
@@ -171,8 +172,8 @@ func tierPredicate(includeCold bool) string {
 // SearchChunksLexical returns up to k hot-tier chunks whose full-text index
 // matches the query, ranked by ts_rank — the lexical/keyword half of hybrid
 // retrieval (#211), which catches exact tokens (error codes, IDs, config keys)
-// that dense vectors miss. Same scope + wall as the vector path. Distance is left
-// 0 (not a cosine distance); fusion ranks by list position.
+// that dense vectors miss. Same scope + wall as the vector path. HasDistance is
+// false; fusion ranks by list position.
 func SearchChunksLexical(ctx context.Context, db DBTX, query string, k int, scope ScopeFilter, wall Wall, includeCold bool) ([]model.ChunkHit, error) {
 	rows, err := db.Query(ctx, `
 		SELECT id, text, source_uri, source_locator, quality_score::float8, tier,

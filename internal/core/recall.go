@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
@@ -65,7 +66,14 @@ type RecallResult struct {
 // retrieval lens (project + global) over both chunks and nodes; an empty project
 // spans all scopes (#119).
 func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult, error) {
+	start := time.Now()
 	query = strings.TrimSpace(query)
+	res, err := c.recall(ctx, query, project)
+	c.logRecall(ctx, query, project, time.Since(start), res)
+	return res, err
+}
+
+func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult, error) {
 	res := &RecallResult{Query: query, Scope: model.ScopeLabel(discFromProject(project))}
 	if query == "" {
 		return res, nil
