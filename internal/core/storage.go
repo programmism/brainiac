@@ -10,7 +10,7 @@ import (
 	"github.com/programmism/brainiac/internal/store"
 )
 
-// reembedBatch is how many chunks are embedded per round when the embedder
+// reembedBatch is how many texts are embedded per round when the embedder
 // supports batching — dozens of round-trips instead of one per chunk (#219).
 const reembedBatch = 128
 
@@ -64,6 +64,51 @@ func (c *Core) Reembed(ctx context.Context) (int, error) {
 		}
 	}
 	return updated, nil
+}
+
+// ReembedNodes rebuilds node vectors from stored summaries using the current
+// document embedder. It returns the number of vectors successfully written,
+// including on a partial failure. Nodes without a summary are skipped.
+func (c *Core) ReembedNodes(ctx context.Context) (int, error) {
+	if c.embedder == nil {
+		return 0, fmt.Errorf("re-embed nodes: no embedder configured")
+	}
+
+	updated := 0
+	for after := ""; ; {
+		batch, err := store.NodeSummariesForReembed(ctx, c.pool, after, reembedBatch)
+		if err != nil {
+			return updated, fmt.Errorf("read node summaries: %w", err)
+		}
+		if len(batch) == 0 {
+			return updated, nil
+		}
+
+		texts := make([]string, len(batch))
+		for i, node := range batch {
+			texts[i] = node.Text
+		}
+		embs, err := c.embedTexts(ctx, texts)
+		if err != nil {
+			return updated, fmt.Errorf("embed node summaries: %w", err)
+		}
+		for i, node := range batch {
+			if len(embs[i]) == 0 {
+				return updated, fmt.Errorf("embed node %s: empty embedding", node.ID)
+			}
+			written, err := store.UpdateNodeEmbedding(ctx, c.pool, node, embs[i])
+			if err != nil {
+				return updated, fmt.Errorf("update node %s embedding: %w", node.ID, err)
+			}
+			if written {
+				updated++
+			}
+		}
+		if len(batch) < reembedBatch {
+			return updated, nil
+		}
+		after = batch[len(batch)-1].ID
+	}
 }
 
 // SetChunkTier moves a chunk between the hot index and the cold archive (§13.4).

@@ -61,7 +61,15 @@ commands — same functions underneath.
 | `propose_merges()` | Dedup candidates for consolidation |
 | `consolidate(options)` | The librarian pass (§8) |
 | `ingest(source, opts)` | connector → select → chunk → embed → store |
+| `reembed` | Rebuild chunk embeddings from stored raw text |
+| `reembed --nodes` | Rebuild node summary embeddings from stored summaries |
 | `health()` | Metrics (§9) |
+
+**Re-embedding** is a CLI maintenance operation. Both modes use the configured document embedder
+and apply its task prefix when enabled. The node mode covers current and historical nodes across all
+scopes and fills missing vectors when a summary exists. A legacy vector with no stored summary cannot
+be rebuilt because the original text was never saved. The sweep skips these rows and preserves their
+existing vectors. See [operations](../operations.md#rebuild-embeddings) for the commands.
 
 **Client surfaces.** Every operation above is reachable from the CLI. MCP carries the memory verbs
 always, and — on a Layer-1 deployment only — the operator set (`health`, `system_status`, `graph`,

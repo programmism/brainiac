@@ -195,6 +195,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Storage & scale
 
+- `2026-12-10` [Rebuild node vectors from stored summaries](storage.md#2026-12-10--rebuild-node-vectors-from-stored-summaries)
 - `2026-07-19` [Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale](storage.md#2026-07-19--declarative-table-partitioning-rejected-keep-partial-indexes--compaction-418-scale)
 - `2026-07-18` [`kb compact` maintenance command; declarative partitioning deferred (#385, scale P2)](storage.md#2026-07-18--kb-compact-maintenance-command-declarative-partitioning-deferred-385-scale-p2)
 - `2026-07-18` [Current-tier partial indexes to cap the hot working set (#230, scale P1 — safe slice)](storage.md#2026-07-18--current-tier-partial-indexes-to-cap-the-hot-working-set-230-scale-p1--safe-slice)

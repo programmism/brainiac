@@ -47,6 +47,50 @@ func UpdateChunkEmbedding(ctx context.Context, db DBTX, id string, emb []float32
 	return err
 }
 
+// NodeSummary holds the plaintext used to embed a node and its original stored
+// value, which may be encrypted.
+type NodeSummary struct {
+	ID     string
+	Text   string
+	stored string
+}
+
+// NodeSummariesForReembed pages through nodes with a stored summary in ID order.
+// An empty after ID starts the scan, which covers all statuses and scopes.
+func NodeSummariesForReembed(ctx context.Context, db DBTX, after string, limit int) ([]NodeSummary, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, summary FROM nodes
+		WHERE ($1::uuid IS NULL OR id > $1) AND summary IS NOT NULL AND summary <> ''
+		ORDER BY id LIMIT $2`, nullStr(after), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []NodeSummary
+	for rows.Next() {
+		var node NodeSummary
+		if err := rows.Scan(&node.ID, &node.stored); err != nil {
+			return nil, err
+		}
+		node.Text, err = decryptText(node.stored)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, node)
+	}
+	return out, rows.Err()
+}
+
+// UpdateNodeEmbedding writes only the vector, and only if the stored summary
+// still matches the input snapshot. A concurrent summary edit or deletion wins.
+func UpdateNodeEmbedding(ctx context.Context, db DBTX, node NodeSummary, emb []float32) (bool, error) {
+	tag, err := db.Exec(ctx, `
+		UPDATE nodes SET summary_embedding = $3::halfvec WHERE id = $1 AND summary = $2`,
+		node.ID, node.stored, encodeVec(emb))
+	return tag.RowsAffected() == 1, err
+}
+
 // UpdateChunkScope rewrites a chunk's identity scope (discriminators + scope_key)
 // in place — the chunk-side mirror of UpdateNodeScope, used by a namespace handoff
 // to move a chunk from one project to another (#188).

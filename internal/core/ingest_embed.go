@@ -33,7 +33,7 @@ func (c *Core) embedWithProgress(ctx context.Context, sourceURI string, texts []
 	return embs, nil
 }
 
-// embedTexts embeds chunk texts, using the embedder's batch path when it exposes
+// embedTexts embeds document texts, using the embedder's batch path when it exposes
 // one (far fewer round-trips on bulk ingest — #140) and falling back to one call
 // per text otherwise. The result is aligned 1:1 with texts.
 func (c *Core) embedTexts(ctx context.Context, texts []string) ([][]float32, error) {
