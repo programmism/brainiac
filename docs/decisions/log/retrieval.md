@@ -2,6 +2,13 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Rank lexical node mentions before limiting
+
+The candidate cap could discard specific mentions because the database chose which 32 matches to
+return. Rank each node by the longest name or alias that matches, measured in alphanumeric characters,
+so a specific phrase can rank above a shorter mention. Break ties by preferring a canonical name match
+and then by node ID so the candidate list is stable.
+
 ### 2026-12-10 — Explain recalled nodes and graph endpoints
 
 MCP edge results carry each endpoint's project and lifecycle status so an agent can distinguish a

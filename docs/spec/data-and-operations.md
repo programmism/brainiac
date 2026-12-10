@@ -114,6 +114,10 @@ GROUP BY project, succeeded, distance_bucket
 ORDER BY project, succeeded, distance_bucket;
 ```
 
+Lexical node lookup ranks each node by its longest matching canonical name or alias, measured in
+alphanumeric characters. Ties favor a canonical name match, then ascending node ID. The lookup
+applies this order before taking up to 32 nodes.
+
 **Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
 `capture` (or `remember`/`link` separately). Capture records optional endpoint summaries, then uses
 `link` to upsert endpoints and add the edge (with `why`, provenance, author) in one transaction.

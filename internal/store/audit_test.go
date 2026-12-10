@@ -46,7 +46,7 @@ func TestAuditSchemaVersionUpgrade(t *testing.T) {
 	}
 	migrate("0013_audit_log.sql")
 	insertLegacy("before upgrade")
-	migrate("0025_audit_schema_version.sql")
+	migrate("0026_audit_schema_version.sql")
 	insertLegacy("old writer")
 	if err := InsertAuditEntry(ctx, tx, AuditEntry{Principal: "fixture-actor", Operation: "consolidate", Target: "report"}); err != nil {
 		t.Fatal(err)
