@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Name-derived fallback vectors for new link endpoints
+
+`link` creates missing endpoints with their canonical names as fallback summaries. Embedding the name alone
+lets the endpoint seed vector recall and keeps placeholder tokens out of vector comparisons. The endpoint
+uses the normal current-node identity, and `remember` can replace the fallback with a description in place.
+Embeddings are prepared outside the write transaction, then the endpoints and edge are saved atomically.
+The change applies to newly created endpoints. Existing nodes retain their stored metadata.
+
 ### 2026-12-10 — Drop the edge-to-chunk lookup from recall
 
 Exact matches between edge and chunk source URIs are rare. Recall uses chunk search

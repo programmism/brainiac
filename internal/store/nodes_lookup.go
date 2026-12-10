@@ -95,10 +95,9 @@ func normalizeMention(s string) string {
 // The longest matching label ranks first, measured in alphanumeric characters.
 // Canonical names win ties against aliases, then node ID breaks remaining ties.
 //
-// This is the lexical half of node retrieval. Names and aliases are not embedded
-// anywhere (only a node's Summary is), so a query that literally names an entity
-// — e.g. "who is <nickname>?" where the nickname is an alias — has no vector path
-// to it and must be reached lexically (recall precision fix).
+// This is the lexical half of node retrieval. A query that literally names an
+// entity can reach it even if the name or alias is absent from its summary or
+// the node has no summary embedding.
 func FindNodesByMention(ctx context.Context, db DBTX, query string, minLen int, scope ScopeFilter, wall Wall) ([]model.Node, error) {
 	norm := normalizeMention(query)
 	if norm == "" {

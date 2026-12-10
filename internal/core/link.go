@@ -25,8 +25,8 @@ type LinkInput struct {
 	Discriminators map[string]string
 }
 
-// Link creates an edge, creating either endpoint node if it does not yet exist.
-// Endpoints and edge land in one transaction (the capture flow, §9).
+// Link creates an edge and any missing endpoints in one transaction.
+// Each new endpoint uses its canonical name as a fallback summary.
 func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 	in.Type = normalizeType(in.Type) // canonicalize separator/case variants (#156)
 	if in.From == "" || in.To == "" || in.Type == "" {
@@ -47,30 +47,57 @@ func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 		SourceLocator: in.SourceLocator,
 		Author:        in.Author,
 	}
-	err = store.WithTx(ctx, c.pool, func(db store.DBTX) error {
-		from, err := ensureNode(ctx, db, in.From, in.Discriminators)
-		if err != nil {
-			return fmt.Errorf("resolve from-node: %w", err)
-		}
-		to, err := ensureNode(ctx, db, in.To, in.Discriminators)
-		if err != nil {
-			return fmt.Errorf("resolve to-node: %w", err)
-		}
-		edge.FromID = from.ID
-		edge.ToID = to.ID
-		return store.InsertEdge(ctx, db, edge)
-	})
-	if err != nil {
+	if err := c.insertLink(ctx, in, edge); err != nil {
 		return nil, err
 	}
 	c.audit(ctx, "link", in.From+" -"+in.Type+"-> "+in.To, in.Discriminators["project"])
 	return edge, nil
 }
 
-// ensureNode returns the current node with the given canonical name within the
-// given identity scope, creating a bare one (in that scope) if none exists.
-func ensureNode(ctx context.Context, db store.DBTX, name string, disc map[string]string) (*model.Node, error) {
-	n, err := store.GetNodeByCanonicalNameScoped(ctx, db, name, model.ScopeKey(disc))
+// insertLink prepares embeddings only when a scoped lookup misses. A miss
+// rolls back the transaction before calling the embedder. Each distinct name
+// can request an embedding once, and the final transaction rechecks identity.
+func (c *Core) insertLink(ctx context.Context, in LinkInput, edge *model.Edge) error {
+	scope := model.ScopeKey(in.Discriminators)
+	embeddings := make(map[string][]float32, 2)
+	if c.embedder == nil {
+		embeddings[in.From], embeddings[in.To] = nil, nil
+	}
+	for {
+		err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
+			from, err := ensureNode(ctx, db, in.From, scope, in.Discriminators, embeddings)
+			if err != nil {
+				return fmt.Errorf("resolve from-node: %w", err)
+			}
+			to, err := ensureNode(ctx, db, in.To, scope, in.Discriminators, embeddings)
+			if err != nil {
+				return fmt.Errorf("resolve to-node: %w", err)
+			}
+			edge.FromID = from.ID
+			edge.ToID = to.ID
+			return store.InsertEdge(ctx, db, edge)
+		})
+		var missing endpointNeedsEmbedding
+		if !errors.As(err, &missing) {
+			return err
+		}
+		name := string(missing)
+		emb, err := c.embedSummary(ctx, name)
+		if err != nil {
+			return fmt.Errorf("prepare link endpoint %q: %w", name, err)
+		}
+		embeddings[name] = emb
+	}
+}
+
+type endpointNeedsEmbedding string
+
+func (e endpointNeedsEmbedding) Error() string { return "endpoint needs an embedding: " + string(e) }
+
+// ensureNode resolves a current node in scope or inserts a name-only summary
+// with its prepared embedding. The endpoint name supplies the entire text.
+func ensureNode(ctx context.Context, db store.DBTX, name, scope string, disc map[string]string, embeddings map[string][]float32) (*model.Node, error) {
+	n, err := store.GetNodeByCanonicalNameScoped(ctx, db, name, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -82,11 +109,23 @@ func ensureNode(ctx context.Context, db store.DBTX, name string, disc map[string
 	if err := checkNodeQuota(ctx, db); err != nil {
 		return nil, err
 	}
-	n = &model.Node{CanonicalName: name, Discriminators: disc}
+	emb, ready := embeddings[name]
+	if !ready {
+		return nil, endpointNeedsEmbedding(name)
+	}
+	n = &model.Node{
+		CanonicalName:    name,
+		Discriminators:   disc,
+		Summary:          name,
+		SummaryEmbedding: emb,
+	}
 	if err := store.InsertNode(ctx, db, n); err != nil {
 		if errors.Is(err, store.ErrNodeExists) {
 			// Concurrent create won the race — reuse the existing node (#220).
-			return store.GetNodeByCanonicalNameScoped(ctx, db, name, model.ScopeKey(disc))
+			existing, lookupErr := store.GetNodeByCanonicalNameScoped(ctx, db, name, scope)
+			if lookupErr != nil || existing != nil {
+				return existing, lookupErr
+			}
 		}
 		return nil, err
 	}

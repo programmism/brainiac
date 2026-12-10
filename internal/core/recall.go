@@ -92,10 +92,9 @@ func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult
 	res.Chunks = chunks
 
 	// 2. Relevant nodes, same lens, from two paths: lexical name/alias mentions
-	//    first (a query that literally names an entity must reach it — names and
-	//    aliases are not embedded), then summary-embedding neighbors that pass the
-	//    relevance cutoffs. Lexical hits rank highest, so their edges are traversed
-	//    first under the budget below.
+	//    first, then summary-embedding neighbors that pass the relevance cutoffs.
+	//    Lexical hits reach named nodes regardless of their summary and rank
+	//    highest, so their edges are traversed first under the budget below.
 	seenNode := make(map[string]bool)
 	addNode := func(n RecallNode) {
 		if seenNode[n.ID] || len(res.Nodes) >= maxRecallNodes {
