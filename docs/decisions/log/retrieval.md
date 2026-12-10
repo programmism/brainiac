@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Explain recalled nodes and graph endpoints
+
+MCP edge results carry each endpoint's project and lifecycle status so an agent can distinguish a
+current relationship from a historical endpoint. A batched lookup by node ID also respects the
+caller's read wall. Recall identifies the path that admitted each node and includes the cosine
+distance for semantic hits. Ambiguous canonical names expose an optional `candidates` array
+alongside the single `node` object so the inferred MCP output schema stays compatible.
+
 ### 2026-07-18 — Retrieval distance thresholds are config, not consts (#332, retrieval P2)
 
 The four

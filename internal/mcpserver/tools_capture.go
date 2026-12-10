@@ -84,7 +84,7 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		}
 		out := recallOut{
 			Chunks:        make([]chunkDTO, 0, len(res.Chunks)),
-			Nodes:         make([]nodeDTO, 0, len(res.Nodes)),
+			Nodes:         make([]recallNodeDTO, 0, len(res.Nodes)),
 			Edges:         make([]edgeDTO, 0, len(res.Edges)),
 			Evidence:      make([]chunkDTO, 0, len(res.EvidenceChunks)),
 			Scope:         res.Scope,
@@ -94,14 +94,10 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 			out.Chunks = append(out.Chunks, chunkDTO{Text: h.Text, SourceURI: h.SourceURI, Distance: h.Distance, Scope: h.Scope, Trust: untrustedTag(h.Trust)})
 		}
 		for _, n := range res.Nodes {
-			out.Nodes = append(out.Nodes, toNodeDTO(n))
+			out.Nodes = append(out.Nodes, recallNodeDTO{nodeDTO: toNodeDTO(n.Node), Reason: n.Reason, Distance: n.Distance})
 		}
 		for _, e := range res.Edges {
-			out.Edges = append(out.Edges, edgeDTO{
-				From: e.FromName, Type: e.Edge.Type, To: e.ToName,
-				Why: e.Edge.Why, SourceURI: e.Edge.SourceURI, Status: string(e.Edge.Status),
-				Trust: untrustedTag(e.Edge.Trust),
-			})
+			out.Edges = append(out.Edges, toEdgeDTO(e))
 		}
 		for _, ch := range res.EvidenceChunks {
 			out.Evidence = append(out.Evidence, chunkDTO{Text: ch.Text, SourceURI: ch.SourceURI})

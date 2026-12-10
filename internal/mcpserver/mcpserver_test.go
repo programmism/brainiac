@@ -104,7 +104,7 @@ func TestMCPRoundTrip(t *testing.T) {
 	})
 
 	rec := callTool[recallOut](ctx, t, cs, "recall", map[string]any{"query": "orders"})
-	var os *nodeDTO
+	var os *recallNodeDTO
 	for i := range rec.Nodes {
 		if rec.Nodes[i].CanonicalName == "OrderService" {
 			os = &rec.Nodes[i]

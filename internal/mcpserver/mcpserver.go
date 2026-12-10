@@ -88,7 +88,7 @@ func New(c *core.Core, opts Options) *mcp.Server {
 
 	addReadTool(s, c, &mcp.Tool{
 		Name:        "get_node",
-		Description: "Look up one entity you already know — by name (optionally scoped to a project) or by id — and return its full record (aliases, type, discriminators) plus its relationships. Use after recall surfaces an entity and you need its details, or to check what it links to.",
+		Description: "Look up an entity by name or id and return its full record and relationships. An ambiguous name also returns all visible candidates. Pass a candidate's id for an exact lookup.",
 	}, getNodeTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{

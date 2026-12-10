@@ -90,7 +90,7 @@ func TestHardIsolationReadWall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recall: %v", err)
 	}
-	if containsNode(res.Nodes, "Gamma") {
+	if containsRecallNode(res.Nodes, "Gamma") {
 		t.Fatalf("A recalled a B node: %+v", res.Nodes)
 	}
 

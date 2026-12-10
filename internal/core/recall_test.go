@@ -39,7 +39,7 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	if len(res.Chunks) == 0 {
 		t.Error("expected vector chunks")
 	}
-	if !containsNode(res.Nodes, "OrderService") {
+	if !containsRecallNode(res.Nodes, "OrderService") {
 		t.Errorf("expected OrderService in nodes: %+v", res.Nodes)
 	}
 	if !containsEdge(res.Edges, "OrderService", "Postgres", "writes_to") {
@@ -84,10 +84,10 @@ func TestRecallLexicalMentionAdmitsNamedEntity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recall: %v", err)
 	}
-	if !containsNode(res.Nodes, "Dana Quill") {
+	if !containsRecallNode(res.Nodes, "Dana Quill") {
 		t.Errorf("expected the entity admitted via its alias: %+v", res.Nodes)
 	}
-	if containsNode(res.Nodes, "WidgetService") || containsNode(res.Nodes, "GadgetStore") {
+	if containsRecallNode(res.Nodes, "WidgetService") || containsRecallNode(res.Nodes, "GadgetStore") {
 		t.Errorf("dominant-domain nodes leaked into an alias query: %+v", res.Nodes)
 	}
 	if !containsEdge(res.Edges, "Dana Quill", "Blue Team", "member_of") {
@@ -163,6 +163,15 @@ func TestSupersedeMarksHistoricalAndLinks(t *testing.T) {
 	if !containsEdgeID(edges, newR.Node.ID, oldR.Node.ID, "supersedes") {
 		t.Errorf("expected supersedes edge new->old: %+v", edges)
 	}
+}
+
+func containsRecallNode(nodes []RecallNode, name string) bool {
+	for _, n := range nodes {
+		if n.CanonicalName == name {
+			return true
+		}
+	}
+	return false
 }
 
 func containsNode(nodes []model.Node, name string) bool {

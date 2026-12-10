@@ -190,6 +190,19 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 	}, nil
 }
 
+// nodeName resolves a node id to its canonical name, caching lookups.
+func (c *Core) nodeName(ctx context.Context, cache map[string]string, id string) string {
+	if name, ok := cache[id]; ok {
+		return name
+	}
+	node, err := store.GetNodeByID(ctx, c.pool, id)
+	if err != nil || node == nil {
+		return ""
+	}
+	cache[id] = node.CanonicalName
+	return node.CanonicalName
+}
+
 // ApplyMerge merges the drop node into the keep node: its edges are repointed,
 // its name/aliases folded into keep, and it is marked historical (reversible,
 // alias history kept — §11.1). Atomic.

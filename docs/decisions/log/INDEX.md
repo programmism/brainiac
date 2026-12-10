@@ -141,6 +141,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-10` [Explain recalled nodes and graph endpoints](retrieval.md#2026-12-10--explain-recalled-nodes-and-graph-endpoints)
 - `2026-07-18` [Retrieval distance thresholds are config, not consts (#332, retrieval P2)](retrieval.md#2026-07-18--retrieval-distance-thresholds-are-config-not-consts-332-retrieval-p2)
 - `2026-07-17` [Calibrated (relative) chunk distance gating (#215, retrieval P1)](retrieval.md#2026-07-17--calibrated-relative-chunk-distance-gating-215-retrieval-p1)
 - `2026-07-17` [Sentence-overlap chunking (#214, retrieval P1)](retrieval.md#2026-07-17--sentence-overlap-chunking-214-retrieval-p1)

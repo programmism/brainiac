@@ -42,9 +42,8 @@ func scanEdge(s rowScanner) (model.Edge, error) {
 	return e, nil
 }
 
-// NodeNamesByIDs resolves many node ids to canonical names in one query — the
-// batch replacement for per-edge-endpoint GetNodeByID lookups on the recall hot
-// path (#221). Missing ids are simply absent from the map.
+// NodeNamesByIDs resolves many node ids to canonical names in one query.
+// Missing ids are simply absent from the map.
 func NodeNamesByIDs(ctx context.Context, db DBTX, ids []string) (map[string]string, error) {
 	out := make(map[string]string, len(ids))
 	if len(ids) == 0 {
@@ -61,6 +60,35 @@ func NodeNamesByIDs(ctx context.Context, db DBTX, ids []string) (map[string]stri
 			return nil, err
 		}
 		out[id] = name
+	}
+	return out, rows.Err()
+}
+
+// NodeEndpoint is the identity and lifecycle state needed to render an edge.
+type NodeEndpoint struct {
+	Name    string
+	Project string
+	Status  model.Status
+}
+
+// NodeEndpointsByIDs batch-loads visible endpoints, including historical nodes.
+func NodeEndpointsByIDs(ctx context.Context, db DBTX, ids []string, wall Wall) (map[string]NodeEndpoint, error) {
+	rows, err := db.Query(ctx, `
+		SELECT id, canonical_name, project, status
+		FROM nodes WHERE id = ANY($1::uuid[]) AND `+projectClause(2), ids, wall.arg())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]NodeEndpoint, len(ids))
+	for rows.Next() {
+		var id, status string
+		var endpoint NodeEndpoint
+		if err := rows.Scan(&id, &endpoint.Name, &endpoint.Project, &status); err != nil {
+			return nil, err
+		}
+		endpoint.Status = model.Status(status)
+		out[id] = endpoint
 	}
 	return out, rows.Err()
 }

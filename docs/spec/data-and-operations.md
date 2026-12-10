@@ -75,6 +75,22 @@ delete/handoff, retention sweep) are CLI-only on every deployment.
 → Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
 a source is a quality bug.**
 
+Each recalled node includes a `reason` of `mention` (name or alias in the query) or `semantic`
+(summary embedding match). Semantic results include cosine `distance`, including zero. A node
+matched through both paths is admitted as a mention.
+
+MCP `recall` and `get_node` return endpoint projects and stored lifecycle statuses alongside each
+edge's names and own status. `from_project` and `to_project` are empty for global entities. A current
+edge can touch a historical node. An `as_of` lookup filters relationships by valid time and reports
+the stored endpoint statuses.
+
+`get_node` returns the primary match in `node` and, for an ambiguous canonical name, all visible
+current matches in `candidates`, including the primary match. A principal's read wall and explicit
+project constrain candidates. Without a principal, a project lookup considers that project and
+global matches. The exact project identity takes precedence, followed by the exact global identity.
+Other lookups use the newest eligible match when no exact identity takes precedence. A lookup by
+ID addresses that one entity, and `as_of` excludes candidates created after the given time.
+
 **Recall telemetry.** Each `Core.Recall` call attempts one insert into `recall_log`, including empty
 results and failed calls. The row records its timestamp, requested project (empty for an unscoped
 call), SHA-256 of the trimmed query, success, retrieval latency in microseconds, and counts of chunks,
