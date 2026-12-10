@@ -18,17 +18,19 @@ import (
 func TestRecallLogEntryMeasuresReturnedBundle(t *testing.T) {
 	const query = `café "spruce"`
 	const project = "garden"
+	nearest := 0.3
 	res := &RecallResult{
 		Query: query,
 		Scope: "project:" + project,
 		Chunks: []model.ChunkHit{
 			{Chunk: model.Chunk{Text: "café & spruce"}},
-			{Distance: 0.4, HasDistance: true},
-			{Distance: 0.3, HasDistance: true},
+			{Distance: 0.4},
+			{Distance: 0.3},
 		},
-		Nodes:          []model.Node{{CanonicalName: "Spruce"}},
-		Edges:          []EdgeView{{FromName: "Spruce", ToName: "Nursery"}},
-		EvidenceChunks: []model.Chunk{{Text: "café inventory"}},
+		Nodes:             []RecallNode{{Node: model.Node{CanonicalName: "Spruce"}}},
+		Edges:             []EdgeView{{FromName: "Spruce", ToName: "Nursery"}},
+		EvidenceChunks:    []model.Chunk{{Text: "café inventory"}},
+		bestChunkDistance: &nearest,
 	}
 	entry, err := recallLogEntry(query, project, 2345*time.Microsecond, res)
 	if err != nil {
@@ -53,9 +55,38 @@ func TestRecallLogEntryMeasuresReturnedBundle(t *testing.T) {
 	}
 
 	res.Chunks = res.Chunks[:1]
+	res.bestChunkDistance = nil
 	entry, err = recallLogEntry(query, project, 0, res)
 	if err != nil || entry.BestDistance != nil || entry.ChunkCount != 1 {
 		t.Errorf("lexical-only bundle: entry = %+v, err = %v", entry, err)
+	}
+}
+
+func TestRecallLogMeasuresRejectedChunk(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+	const query, project = "opposite specimen", "distance-fixture"
+	emb, err := c.embedder.Embed(ctx, query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range emb {
+		emb[i] = -emb[i]
+	}
+	if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: query, Embedding: emb, SourceURI: "doc://fixture"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := c.Recall(ctx, query, project)
+	if err != nil || len(res.Chunks) != 0 {
+		t.Fatalf("recall should reject the opposite chunk: result=%+v err=%v", res, err)
+	}
+	var distance *float64
+	if err := pool.QueryRow(ctx, `SELECT best_distance FROM recall_log WHERE project = $1 ORDER BY id DESC LIMIT 1`, project).Scan(&distance); err != nil {
+		t.Fatal(err)
+	}
+	if distance == nil || *distance < 1.99 || *distance > 2 {
+		t.Fatalf("logged cosine distance %v; want approximately 2", distance)
 	}
 }
 

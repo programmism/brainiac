@@ -140,7 +140,6 @@ func SearchChunks(ctx context.Context, db DBTX, embedding []float32, k int, scop
 			&contentHash, &h.CreatedAt, &h.SourceModifiedAt, &disc, &h.Trust, &h.Distance); err != nil {
 			return nil, err
 		}
-		h.HasDistance = true
 		if err := decryptInto(&h.Text); err != nil {
 			return nil, err
 		}
@@ -203,7 +202,6 @@ func SearchChunksLexical(ctx context.Context, db DBTX, query string, embedding [
 			&contentHash, &h.CreatedAt, &h.SourceModifiedAt, &disc, &h.Trust, &h.Distance); err != nil {
 			return nil, err
 		}
-		h.HasDistance = true
 		h.Tier = model.Tier(tier)
 		h.Scope = model.ScopeLabel(decodeDiscriminators(disc))
 		if contentHash != nil {

@@ -50,7 +50,8 @@ func (c *Core) Search(ctx context.Context, query string, k int, project string, 
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrEmbed, err)
 	}
-	return c.hybridSearch(ctx, emb, query, k, project, includeCold)
+	hits, _, err := c.hybridSearch(ctx, emb, query, k, project, includeCold)
+	return hits, err
 }
 
 // rrfK is the reciprocal-rank-fusion constant (the standard 60): a larger value
@@ -62,7 +63,7 @@ const rrfK = 60
 // config keys) that dense vectors miss are still surfaced. It embeds nothing — the
 // caller passes the precomputed query vector (so recall embeds once, #221) and the
 // raw query text for the FTS side.
-func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k int, project string, includeCold bool) ([]model.ChunkHit, error) {
+func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k int, project string, includeCold bool) ([]model.ChunkHit, *float64, error) {
 	if k <= 0 {
 		k = DefaultSearchK
 	}
@@ -74,12 +75,19 @@ func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k 
 	}
 	dense, err := store.SearchChunks(ctx, c.pool, emb, pool, scope, wall, includeCold)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
+	}
+	var nearest *float64
+	if len(dense) > 0 {
+		distance := dense[0].Distance
+		if distance >= 0 && distance <= 2 {
+			nearest = &distance
+		}
 	}
 	dense = filterByDistance(dense, c.retrieval.MaxChunkDistance, c.retrieval.ChunkDistanceGap)
 	lexical, err := store.SearchChunksLexical(ctx, c.pool, query, emb, c.retrieval.MaxChunkDistance, pool, scope, wall, includeCold)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Fuse the two arms over the whole pool, collapse near-duplicate chunks so
 	// redundancy doesn't eat the k budget (#217), optionally rerank, then cut to k.
@@ -87,13 +95,13 @@ func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k 
 	if c.reranker != nil {
 		fused, err = c.reranker.Rerank(ctx, query, fused)
 		if err != nil {
-			return nil, fmt.Errorf("rerank: %w", err)
+			return nil, nil, fmt.Errorf("rerank: %w", err)
 		}
 	}
 	if len(fused) > k {
 		fused = fused[:k]
 	}
-	return fused, nil
+	return fused, nearest, nil
 }
 
 // nearDupJaccard is the word-set overlap above which two chunks are treated as

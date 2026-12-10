@@ -8,7 +8,8 @@ Recall queries may quote private material. Store a SHA-256 digest of the trimmed
 repeats and compute distance and size distributions without retaining the query text. The digest is
 deterministic and unkeyed, so guessed queries can be checked against it. Treat the table as operational
 data. The project is stored as supplied for per-project reporting. Compact core-result JSON defines a
-client-independent byte count and only its length is stored. One bounded, best-effort insert per core
+client-independent byte count and only its length is stored. Measure nearest dense distance before
+the cutoff so the distribution includes queries with zero returned chunks. One best-effort insert per core
 recall attempt covers all adapters and preserves the retrieval outcome on logging failure.
 
 ### 2026-07-18 — Request-id in 5xx app logs (#348, observability P2)

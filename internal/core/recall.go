@@ -54,8 +54,9 @@ type RecallResult struct {
 	// ScopeFallback is true when a scoped query found nothing in its project and
 	// every returned result is global — i.e. the results don't belong to the
 	// requested project (#143).
-	Scope         string `json:"scope"`
-	ScopeFallback bool   `json:"scope_fallback"`
+	Scope             string `json:"scope"`
+	ScopeFallback     bool   `json:"scope_fallback"`
+	bestChunkDistance *float64
 }
 
 // Recall combines chunk search with graph traversal. The client composes the
@@ -85,11 +86,12 @@ func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult
 
 	// 1. Hybrid search over chunks: dense vector + lexical FTS, fused (scoped to
 	//    the lens). Reuses the query embedding computed above (#211, #221).
-	chunks, err := c.hybridSearch(ctx, emb, query, DefaultRecallChunks, project, false)
+	chunks, nearestChunk, err := c.hybridSearch(ctx, emb, query, DefaultRecallChunks, project, false)
 	if err != nil {
 		return nil, err
 	}
 	res.Chunks = chunks
+	res.bestChunkDistance = nearestChunk
 
 	// 2. Relevant nodes, same lens, from two paths: lexical name/alias mentions
 	//    first, then summary-embedding neighbors that pass the relevance cutoffs.

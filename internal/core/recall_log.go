@@ -43,13 +43,7 @@ func recallLogEntry(query, project string, elapsed time.Duration, res *RecallRes
 	entry.NodeCount = len(res.Nodes)
 	entry.EdgeCount = len(res.Edges)
 	entry.EvidenceCount = len(res.EvidenceChunks)
-	for _, hit := range res.Chunks {
-		distance := hit.Distance
-		if hit.HasDistance && distance >= 0 && distance <= 2 &&
-			(entry.BestDistance == nil || distance < *entry.BestDistance) {
-			entry.BestDistance = &distance
-		}
-	}
+	entry.BestDistance = res.bestChunkDistance
 	bundle, err := json.Marshal(res)
 	if err == nil {
 		bytes := int64(len(bundle))

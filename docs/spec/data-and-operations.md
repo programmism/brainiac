@@ -102,8 +102,8 @@ ID addresses that one entity, and `as_of` excludes candidates created after the 
 **Recall telemetry.** Each `Core.Recall` call attempts one insert into `recall_log`, including empty
 results and failed calls. The row records its timestamp, requested project (empty for an unscoped
 call), SHA-256 of the trimmed query, success, retrieval latency in microseconds, and counts of chunks,
-nodes, edges, and evidence chunks in the final bundle. `best_distance` is the minimum measured cosine
-distance among returned chunks. It is NULL if none has a measured distance. `bundle_bytes` is the
+nodes, edges, and evidence chunks in the final bundle. `best_distance` is the nearest dense chunk's
+cosine distance before filtering. It is NULL when no dense candidate is measured. `bundle_bytes` is the
 UTF-8 byte length of the compact JSON serialization of `RecallResult`, measured before any adapter
 formatting. A failed call has zero counts and NULL distance and size. A serialization failure leaves the
 size NULL. Latency ends before measurement and insertion. The insert has a one-second timeout. Insert
