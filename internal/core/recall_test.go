@@ -24,7 +24,7 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("link: %v", err)
 	}
-	// A chunk behind that provenance.
+	// A searchable chunk with the same source URI as the edge.
 	emb, _ := hashEmbedder{}.Embed(ctx, "orders")
 	if err := store.InsertChunk(ctx, pool, &model.Chunk{
 		Text: "orders are persisted for durability", Embedding: emb, SourceURI: "doc://orders",
@@ -36,8 +36,8 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recall: %v", err)
 	}
-	if len(res.Chunks) == 0 {
-		t.Error("expected vector chunks")
+	if len(res.Chunks) != 1 || res.Chunks[0].SourceURI != "doc://orders" {
+		t.Errorf("expected the matching chunk from search: %+v", res.Chunks)
 	}
 	if !containsRecallNode(res.Nodes, "OrderService") {
 		t.Errorf("expected OrderService in nodes: %+v", res.Nodes)
@@ -45,8 +45,8 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	if !containsEdge(res.Edges, "OrderService", "Postgres", "writes_to") {
 		t.Errorf("expected writes_to edge with names: %+v", res.Edges)
 	}
-	if len(res.EvidenceChunks) == 0 || res.EvidenceChunks[0].SourceURI != "doc://orders" {
-		t.Errorf("expected evidence chunk by source_uri: %+v", res.EvidenceChunks)
+	if len(res.EvidenceChunks) != 0 {
+		t.Errorf("expected no joined evidence chunks: %+v", res.EvidenceChunks)
 	}
 }
 

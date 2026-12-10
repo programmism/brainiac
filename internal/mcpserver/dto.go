@@ -127,7 +127,7 @@ type recallOut struct {
 	Chunks   []chunkDTO      `json:"chunks"`
 	Nodes    []recallNodeDTO `json:"nodes"`
 	Edges    []edgeDTO       `json:"edges"`
-	Evidence []chunkDTO      `json:"evidence"`
+	Evidence []chunkDTO      `json:"evidence"` // always an empty array, retained for schema compatibility
 	// Scope is the requested retrieval scope; ScopeFallback is true when a scoped
 	// query found nothing in its project and every result is global (#143).
 	Scope         string `json:"scope"`

@@ -83,7 +83,7 @@ func New(c *core.Core, opts Options) *mcp.Server {
 
 	addReadTool(s, c, &mcp.Tool{
 		Name:        "recall",
-		Description: "Answer 'why/how' questions: returns relevant chunks, entities, relationships (with rationale) and the raw evidence behind them. Cite every claim by source.",
+		Description: "Answer 'why/how' questions: returns relevant chunks, entities, and relationships with rationale and source provenance. Cite every claim by source.",
 	}, recallTool(c))
 
 	addReadTool(s, c, &mcp.Tool{

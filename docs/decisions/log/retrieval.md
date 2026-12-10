@@ -2,6 +2,13 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Drop the edge-to-chunk lookup from recall
+
+Exact matches between edge and chunk source URIs are rare. Recall uses chunk search
+and edge provenance for citations, avoiding the extra lookup for each distinct edge
+source URI. The generated MCP output schema still includes `evidence`, and the handler
+returns an empty array. REST retains the legacy `EvidenceChunks` key with a null value.
+
 ### 2026-12-10 — Cosine cutoff for lexical chunk matches
 
 Full-text matches could reintroduce chunks rejected by the absolute cosine cutoff during vector search.

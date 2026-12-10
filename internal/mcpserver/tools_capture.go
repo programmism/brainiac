@@ -86,7 +86,7 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 			Chunks:        make([]chunkDTO, 0, len(res.Chunks)),
 			Nodes:         make([]recallNodeDTO, 0, len(res.Nodes)),
 			Edges:         make([]edgeDTO, 0, len(res.Edges)),
-			Evidence:      make([]chunkDTO, 0, len(res.EvidenceChunks)),
+			Evidence:      []chunkDTO{},
 			Scope:         res.Scope,
 			ScopeFallback: res.ScopeFallback,
 		}
@@ -98,9 +98,6 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		}
 		for _, e := range res.Edges {
 			out.Edges = append(out.Edges, toEdgeDTO(e))
-		}
-		for _, ch := range res.EvidenceChunks {
-			out.Evidence = append(out.Evidence, chunkDTO{Text: ch.Text, SourceURI: ch.SourceURI})
 		}
 		summary := fmt.Sprintf("recall: %d chunk(s), %d node(s), %d edge(s)", len(out.Chunks), len(out.Nodes), len(out.Edges))
 		if out.ScopeFallback {

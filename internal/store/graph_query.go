@@ -103,8 +103,7 @@ func GraphSnapshot(ctx context.Context, db DBTX, limit int, wall Wall) ([]model.
 	return nodes, edges, erows.Err()
 }
 
-// GetChunksBySourceURI returns up to limit chunks sharing a source URI — the raw
-// text behind an edge's provenance (§10 step 3).
+// GetChunksBySourceURI returns up to limit hot chunks sharing a source URI.
 func GetChunksBySourceURI(ctx context.Context, db DBTX, uri string, limit int, wall Wall) ([]model.Chunk, error) {
 	rows, err := db.Query(ctx, `
 		SELECT id, text, source_uri, source_locator, quality_score::float8, tier, content_hash, created_at, source_modified_at

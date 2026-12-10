@@ -46,6 +46,17 @@ func callTool[Out any](ctx context.Context, t *testing.T, cs *mcp.ClientSession,
 	return out
 }
 
+func TestRecallEvidenceIsEmptyArray(t *testing.T) {
+	ctx := context.Background()
+	cs := connect(ctx, t, core.New(nil, nil, nil), Options{})
+
+	// A blank query exercises the MCP output schema without a database.
+	out := callTool[map[string]json.RawMessage](ctx, t, cs, "recall", map[string]string{"query": " "})
+	if got := string(out["evidence"]); got != "[]" {
+		t.Errorf("expected evidence to be an empty array, got %q", got)
+	}
+}
+
 func TestMCPRoundTrip(t *testing.T) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {

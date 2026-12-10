@@ -55,7 +55,7 @@ commands — same functions underneath.
 | `search(query, k, filters)` | Vector search Layer 1 (hot tier) → chunks + provenance |
 | `remember(node)` | Upsert node with semantic dedup check (flags dups, never auto-merges) |
 | `link(from, type, to, why, source, author)` | Insert edge with rationale + provenance |
-| `recall(query)` | Vector search + graph traversal (incl. `supersedes` history) + join raw chunks → cited evidence bundle |
+| `recall(query)` | Hybrid chunk search + graph traversal (incl. `supersedes` history) → chunks and graph with provenance |
 | `supersede(old, new)` | Replacement-not-deletion |
 | `flag_stale(edge)` / `confirm(edge)` | Staleness lifecycle |
 | `propose_merges()` | Dedup candidates for consolidation |
@@ -71,9 +71,9 @@ writes and `/logs` from a per-token principal. Destructive operations (`erase`, 
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
 **Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match + precision-gated
-`summary_embedding` neighbors, §10) → traverse edges in relevance order → join raw chunks by `source_uri`
-→ Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
-a source is a quality bug.**
+`summary_embedding` neighbors, §10) → traverse edges in relevance order. Clients cite the provenance
+returned with chunks and edges. For compatibility, MCP always returns `evidence: []` and REST returns
+`"EvidenceChunks": null`.
 
 Each recalled node includes a `reason` of `mention` (name or alias in the query) or `semantic`
 (summary embedding match). Semantic results include cosine `distance`, including zero. A node
