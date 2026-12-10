@@ -169,21 +169,22 @@ func tierPredicate(includeCold bool) string {
 	return "tier = 'hot' AND "
 }
 
-// SearchChunksLexical returns up to k hot-tier chunks whose full-text index
-// matches the query, ranked by ts_rank — the lexical/keyword half of hybrid
-// retrieval (#211), which catches exact tokens (error codes, IDs, config keys)
-// that dense vectors miss. Same scope + wall as the vector path. HasDistance is
-// false; fusion ranks by list position.
-func SearchChunksLexical(ctx context.Context, db DBTX, query string, k int, scope ScopeFilter, wall Wall, includeCold bool) ([]model.ChunkHit, error) {
+// SearchChunksLexical returns up to k full-text matches within maxDistance of the
+// query embedding. It ranks eligible matches by ts_rank and uses the same scope,
+// wall and tier restrictions as the vector path.
+func SearchChunksLexical(ctx context.Context, db DBTX, query string, embedding []float32, maxDistance float64, k int, scope ScopeFilter, wall Wall, includeCold bool) ([]model.ChunkHit, error) {
+	vec := pgvector.NewHalfVector(embedding).String()
 	rows, err := db.Query(ctx, `
 		SELECT id, text, source_uri, source_locator, quality_score::float8, tier,
-		       content_hash, created_at, source_modified_at, discriminators, trust
+		       content_hash, created_at, source_modified_at, discriminators, trust,
+		       (embedding <=> $5::halfvec)::float8 AS distance
 		FROM chunks
 		WHERE `+tierPredicate(includeCold)+`tsv @@ plainto_tsquery('english', $1)
 		  AND (cardinality($3::text[]) = 0 OR scope_key = ANY($3::text[]))
 		  AND `+projectClause(4)+`
+		  AND (embedding <=> $5::halfvec) <= $6::float8
 		ORDER BY ts_rank(tsv, plainto_tsquery('english', $1)) DESC
-		LIMIT $2`, query, k, scope.arg(), wall.arg())
+		LIMIT $2`, query, k, scope.arg(), wall.arg(), vec, maxDistance)
 	if err != nil {
 		return nil, err
 	}
@@ -199,9 +200,10 @@ func SearchChunksLexical(ctx context.Context, db DBTX, query string, k int, scop
 			disc        []byte
 		)
 		if err := rows.Scan(&h.ID, &h.Text, &h.SourceURI, &locator, &h.QualityScore, &tier,
-			&contentHash, &h.CreatedAt, &h.SourceModifiedAt, &disc, &h.Trust); err != nil {
+			&contentHash, &h.CreatedAt, &h.SourceModifiedAt, &disc, &h.Trust, &h.Distance); err != nil {
 			return nil, err
 		}
+		h.HasDistance = true
 		h.Tier = model.Tier(tier)
 		h.Scope = model.ScopeLabel(decodeDiscriminators(disc))
 		if contentHash != nil {

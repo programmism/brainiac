@@ -36,8 +36,8 @@ const MaxRelevantDistance = 0.75
 // default, overridable per deployment via WithRetrievalThresholds / config (#332).
 const ChunkDistanceGap = 0.15
 
-// Search embeds the query and returns chunks within MaxRelevantDistance, nearest
-// first (§10 step 1). It is the vector half of retrieval. The project scopes the
+// Search embeds the query and fuses dense and lexical chunk hits within the
+// configured maximum cosine distance. The project scopes the
 // soft retrieval lens (project + global); an empty project spans all scopes,
 // preserving cross-project search (#119). includeCold also searches the cold
 // archive (#365) — slower (no vector index), for when the hot tier misses.
@@ -77,7 +77,7 @@ func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k 
 		return nil, err
 	}
 	dense = filterByDistance(dense, c.retrieval.MaxChunkDistance, c.retrieval.ChunkDistanceGap)
-	lexical, err := store.SearchChunksLexical(ctx, c.pool, query, pool, scope, wall, includeCold)
+	lexical, err := store.SearchChunksLexical(ctx, c.pool, query, emb, c.retrieval.MaxChunkDistance, pool, scope, wall, includeCold)
 	if err != nil {
 		return nil, err
 	}
@@ -158,8 +158,8 @@ func jaccard(a, b map[string]struct{}) float64 {
 }
 
 // rrfFuse merges two ranked chunk lists by reciprocal-rank fusion and returns the
-// top k. A chunk in both arms accumulates both contributions; its returned record
-// prefers the dense hit (which carries the cosine distance).
+// top k. A chunk in both arms accumulates both contributions and uses the dense
+// hit's record.
 func rrfFuse(dense, lexical []model.ChunkHit, k int) []model.ChunkHit {
 	score := make(map[string]float64)
 	rec := make(map[string]model.ChunkHit)

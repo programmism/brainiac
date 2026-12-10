@@ -19,9 +19,8 @@ func TestReembedRebuildsFromText(t *testing.T) {
 		t.Fatalf("seed: %v", err)
 	}
 
-	// Probe the DENSE arm directly (c.Search is now hybrid, so its lexical half
-	// would find "alpha" by text regardless of the vector). The wrong embedding is
-	// orthogonal to the query, so the dense distance is far (~1) before reembed.
+	// Probe the dense arm directly to observe the distance before reembed. The
+	// wrong embedding is orthogonal to the query, so the distance is far (~1).
 	qemb, _ := hashEmbedder{}.Embed(ctx, "alpha")
 	before, err := store.SearchChunks(ctx, pool, qemb, 1, store.AllScopes(), store.NoWall(), false)
 	if err != nil {

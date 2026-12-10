@@ -23,7 +23,8 @@ func TestIngestTrustTagging(t *testing.T) {
 		t.Fatalf("ingest trusted: %v", err)
 	}
 	// Default path (no Trust set) → untrusted (fail-closed).
-	if _, err := c.IngestText(ctx, "doc://untrusted", "OrderService streams events to Kafka for durability and later audit.", ""); err != nil {
+	const untrustedText = "OrderService streams events to Kafka for durability and later audit."
+	if _, err := c.IngestText(ctx, "doc://untrusted", untrustedText, ""); err != nil {
 		t.Fatalf("ingest untrusted: %v", err)
 	}
 
@@ -43,7 +44,7 @@ func TestIngestTrustTagging(t *testing.T) {
 	}
 
 	// The tag rides through retrieval so a client can weigh recalled text.
-	hits, err := c.Search(ctx, "OrderService Kafka durability", 5, "", false)
+	hits, err := c.Search(ctx, untrustedText, 5, "", false)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}

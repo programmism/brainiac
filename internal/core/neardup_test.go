@@ -16,21 +16,21 @@ func TestSearchCollapsesNearDuplicates(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
+	const query = "backoff retry"
+	emb, _ := hashEmbedder{}.Embed(ctx, query)
 	const dup = "the payment retry uses exponential backoff capped at three attempts"
 	for _, uri := range []string{"notion://pay", "repo://pay"} { // same text, two sources
-		emb, _ := hashEmbedder{}.Embed(ctx, dup)
 		if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: dup, Embedding: emb, SourceURI: uri}); err != nil {
 			t.Fatalf("insert %s: %v", uri, err)
 		}
 	}
 	// A different chunk that also matches the query token "backoff".
 	other := "backoff jitter avoids synchronized retries across many clients"
-	oemb, _ := hashEmbedder{}.Embed(ctx, other)
-	if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: other, Embedding: oemb, SourceURI: "doc://jitter"}); err != nil {
+	if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: other, Embedding: emb, SourceURI: "doc://jitter"}); err != nil {
 		t.Fatalf("insert other: %v", err)
 	}
 
-	hits, err := c.Search(ctx, "backoff retry", 10, "", false)
+	hits, err := c.Search(ctx, query, 10, "", false)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}

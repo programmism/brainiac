@@ -2,6 +2,13 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Cosine cutoff for lexical chunk matches
+
+Full-text matches could reintroduce chunks rejected by the absolute cosine cutoff during vector search.
+Apply the existing `retrieval.max_chunk_distance` to full-text candidates before the text-rank limit
+and fusion. A qualifying keyword match can still add a chunk that falls outside the vector arm's
+relative gap or candidate pool. Lexical results report the cosine distance used for admission.
+
 ### 2026-12-10 — Rank lexical node mentions before limiting
 
 The candidate cap could discard specific mentions because the database chose which 32 matches to

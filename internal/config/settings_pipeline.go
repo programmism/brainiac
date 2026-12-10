@@ -113,8 +113,8 @@ type IndexConfig struct {
 // deployment can calibrate for its embedding model/domain without a rebuild. Zero
 // means "use the built-in default"; cosine distance runs 0..2, gaps are >= 0.
 type RetrievalConfig struct {
-	MaxChunkDistance float64 `yaml:"max_chunk_distance,omitempty"` // Search absolute cutoff
-	ChunkDistanceGap float64 `yaml:"chunk_distance_gap,omitempty"` // Search relative gap
+	MaxChunkDistance float64 `yaml:"max_chunk_distance,omitempty"` // Dense and lexical chunk cutoff
+	ChunkDistanceGap float64 `yaml:"chunk_distance_gap,omitempty"` // Dense chunk relative gap
 	MaxNodeDistance  float64 `yaml:"max_node_distance,omitempty"`  // Recall absolute cutoff
 	NodeDistanceGap  float64 `yaml:"node_distance_gap,omitempty"`  // Recall relative gap
 }

@@ -70,7 +70,7 @@ it writes into. Under hard isolation those are withheld, as the HTTP API already
 writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
-**Retrieval flow (`recall`):** vector search → entity nodes (lexical name/alias match + precision-gated
+**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match + precision-gated
 `summary_embedding` neighbors, §10) → traverse edges in relevance order → join raw chunks by `source_uri`
 → Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
 a source is a quality bug.**
@@ -117,6 +117,12 @@ ORDER BY project, succeeded, distance_bucket;
 Lexical node lookup ranks each node by its longest matching canonical name or alias, measured in
 alphanumeric characters. Ties favor a canonical name match, then ascending node ID. The lookup
 applies this order before taking up to 32 nodes.
+
+**Hybrid chunk search (`search` and `recall`).** Both vector and full-text candidates must have a
+cosine distance at or below `retrieval.max_chunk_distance` (`RETRIEVAL_MAX_CHUNK_DISTANCE`, default
+0.75). Full-text matches require a usable embedding and are filtered before the lexical candidate limit.
+They retain their text rank for fusion and report their cosine distance in `distance`.
+`retrieval.chunk_distance_gap` applies only to vector candidates.
 
 **Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
 `capture` (or `remember`/`link` separately). Capture records optional endpoint summaries, then uses
