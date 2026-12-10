@@ -63,6 +63,9 @@ func (c *Core) Ingest(ctx context.Context, conn plugins.SourceConnector, opts In
 			return stats, err
 		}
 	}
+	if !opts.DryRun {
+		c.auditScopedWrite(ctx, "ingest", "", opts.Project)
+	}
 	return stats, nil
 }
 

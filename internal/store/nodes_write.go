@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -99,23 +100,27 @@ func GetNodeByCanonicalNameScoped(ctx context.Context, db DBTX, name, scopeKey s
 	return &n, nil
 }
 
-// GetNodeByNameWalled returns the most recent current node with the given name
-// whose project namespace is inside the wall, or (nil, nil) if none. Used by the
-// by-name get_node path under a principal, where the caller's own namespace — not
-// the global scope — is what a bare name should resolve within (#120).
-func GetNodeByNameWalled(ctx context.Context, db DBTX, name string, wall Wall) (*model.Node, error) {
-	n, err := scanNode(db.QueryRow(ctx, `
+// FindCurrentNodesByName lists exact-name matches in the given namespaces, newest first.
+// asOf excludes matches that did not yet exist at the lookup time.
+func FindCurrentNodesByName(ctx context.Context, db DBTX, name string, asOf *time.Time, wall Wall) ([]model.Node, error) {
+	rows, err := db.Query(ctx, `
 		SELECT `+nodeCols+`
 		FROM nodes
 		WHERE canonical_name = $1 AND status = 'current'
 		  AND `+projectClause(2)+`
-		ORDER BY created_at DESC
-		LIMIT 1`, name, wall.arg()))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
+		  AND ($3::timestamptz IS NULL OR created_at <= $3)
+		ORDER BY created_at DESC, id DESC`, name, wall.arg(), asOf)
 	if err != nil {
 		return nil, err
 	}
-	return &n, nil
+	defer rows.Close()
+	var nodes []model.Node
+	for rows.Next() {
+		node, err := scanNode(rows)
+		if err != nil {
+			return nil, err
+		}
+		nodes = append(nodes, node)
+	}
+	return nodes, rows.Err()
 }

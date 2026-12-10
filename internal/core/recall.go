@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
@@ -11,14 +12,12 @@ import (
 
 // Recall tuning.
 const (
-	DefaultRecallChunks   = 8
-	DefaultRecallNodes    = 3 // vector node top-k (down from 5): a tighter budget so weakly-similar nodes don't dilute the bundle (recall precision fix)
-	maxRecallNodes        = 8 // hard ceiling on admitted nodes (lexical mentions + vector neighbors)
-	minMentionLen         = 2 // ignore name/alias mentions shorter than this many alphanumeric chars
-	evidenceChunksPerEdge = 3
-	maxEdgesPerNode       = 50 // bound hub-node fan-out (#73)
-	maxRecallEdges        = 40 // cap the evidence bundle size (#73; tightened so the budget favors the most relevant nodes, traversed first)
-	maxRecallEvidence     = 30
+	DefaultRecallChunks = 8
+	DefaultRecallNodes  = 3  // vector node top-k (down from 5): a tighter budget so weakly-similar nodes don't dilute the bundle (recall precision fix)
+	maxRecallNodes      = 8  // hard ceiling on admitted nodes (lexical mentions + vector neighbors)
+	minMentionLen       = 2  // ignore name/alias mentions shorter than this many alphanumeric chars
+	maxEdgesPerNode     = 50 // bound hub-node fan-out (#73)
+	maxRecallEdges      = 40 // cap the evidence bundle size (#73; tightened so the budget favors the most relevant nodes, traversed first)
 )
 
 // Node-relevance cutoffs for vector node hits (recall precision fix). A hit is
@@ -35,11 +34,11 @@ const (
 	NodeDistanceGap = 0.10
 )
 
-// EdgeView is an edge with its endpoint names resolved, for citation.
-type EdgeView struct {
-	Edge     model.Edge
-	FromName string
-	ToName   string
+// RecallNode records the retrieval path that admitted an entity to the bundle.
+type RecallNode struct {
+	model.Node
+	Reason   string   `json:"reason"`
+	Distance *float64 `json:"distance,omitempty"` // cosine distance for semantic hits
 }
 
 // RecallResult is the evidence bundle for Claude to synthesize an answer with
@@ -48,24 +47,30 @@ type EdgeView struct {
 type RecallResult struct {
 	Query          string
 	Chunks         []model.ChunkHit // vector evidence
-	Nodes          []model.Node     // relevant entities
+	Nodes          []RecallNode     // relevant entities and their match provenance
 	Edges          []EdgeView       // rationale + associations (incl. supersedes history)
-	EvidenceChunks []model.Chunk    // raw chunks behind the edges, by source_uri
+	EvidenceChunks []model.Chunk    // legacy REST field, always nil
 	// Scope is the requested retrieval scope ("global" or "project:NAME"), and
 	// ScopeFallback is true when a scoped query found nothing in its project and
 	// every returned result is global — i.e. the results don't belong to the
 	// requested project (#143).
-	Scope         string `json:"scope"`
-	ScopeFallback bool   `json:"scope_fallback"`
+	Scope             string `json:"scope"`
+	ScopeFallback     bool   `json:"scope_fallback"`
+	bestChunkDistance *float64
 }
 
-// Recall runs the retrieval flow: vector search + graph traversal + join of the
-// raw chunks behind relevant edges. It returns an evidence bundle; the client
-// composes the answer and must cite every claim. The project scopes the soft
-// retrieval lens (project + global) over both chunks and nodes; an empty project
-// spans all scopes (#119).
+// Recall combines chunk search with graph traversal. The client composes the
+// answer and cites each claim using chunk and edge provenance. The project scopes
+// both chunks and nodes to project + global. An empty project spans all scopes (#119).
 func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult, error) {
+	start := time.Now()
 	query = strings.TrimSpace(query)
+	res, err := c.recall(ctx, query, project)
+	c.logRecall(ctx, query, project, time.Since(start), res)
+	return res, err
+}
+
+func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult, error) {
 	res := &RecallResult{Query: query, Scope: model.ScopeLabel(discFromProject(project))}
 	if query == "" {
 		return res, nil
@@ -81,26 +86,24 @@ func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult
 
 	// 1. Hybrid search over chunks: dense vector + lexical FTS, fused (scoped to
 	//    the lens). Reuses the query embedding computed above (#211, #221).
-	chunks, err := c.hybridSearch(ctx, emb, query, DefaultRecallChunks, project, false)
+	chunks, nearestChunk, err := c.hybridSearch(ctx, emb, query, DefaultRecallChunks, project, false)
 	if err != nil {
 		return nil, err
 	}
 	res.Chunks = chunks
+	res.bestChunkDistance = nearestChunk
 
 	// 2. Relevant nodes, same lens, from two paths: lexical name/alias mentions
-	//    first (a query that literally names an entity must reach it — names and
-	//    aliases are not embedded), then summary-embedding neighbors that pass the
-	//    relevance cutoffs. Lexical hits rank highest, so their edges are traversed
-	//    first under the budget below.
-	names := make(map[string]string)
+	//    first, then summary-embedding neighbors that pass the relevance cutoffs.
+	//    Lexical hits reach named nodes regardless of their summary and rank
+	//    highest, so their edges are traversed first under the budget below.
 	seenNode := make(map[string]bool)
-	addNode := func(n model.Node) {
+	addNode := func(n RecallNode) {
 		if seenNode[n.ID] || len(res.Nodes) >= maxRecallNodes {
 			return
 		}
 		seenNode[n.ID] = true
 		res.Nodes = append(res.Nodes, n)
-		names[n.ID] = n.CanonicalName
 	}
 
 	// 2a. Lexical mentions — distance-independent, highest priority.
@@ -109,7 +112,7 @@ func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult
 		return nil, fmt.Errorf("find nodes by mention: %w", err)
 	}
 	for _, n := range mentioned {
-		addNode(n)
+		addNode(RecallNode{Node: n, Reason: "mention"})
 	}
 
 	// 2b. Vector neighbors, admitted by an absolute cutoff and a relative gap from
@@ -127,15 +130,13 @@ func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult
 		if i > 0 && nh.Distance > nodeHits[0].Distance+c.retrieval.NodeDistanceGap {
 			break // much farther than the best hit — a diluting tail
 		}
-		addNode(nh.Node)
+		addNode(RecallNode{Node: nh.Node, Reason: "semantic", Distance: &nh.Distance})
 	}
 
 	// 3. Traverse edges (incl. supersedes history) for the admitted nodes, in
-	//    priority order, and join raw chunks by URI — bounded so a hub node can't
-	//    flood the evidence bundle (#73). Endpoint names are resolved in one batch
-	//    after traversal, not per edge (#221).
+	//    priority order. Bound hub-node fan-out (#73) and resolve endpoint metadata
+	//    in one batch after traversal (#221).
 	seenEdge := make(map[string]bool)
-	seenURI := make(map[string]bool)
 	var collected []model.Edge
 	for _, n := range res.Nodes {
 		if len(collected) >= maxRecallEdges {
@@ -151,38 +152,12 @@ func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult
 			}
 			seenEdge[e.ID] = true
 			collected = append(collected, e)
-			if e.SourceURI != "" && !seenURI[e.SourceURI] && len(res.EvidenceChunks) < maxRecallEvidence {
-				seenURI[e.SourceURI] = true
-				evidence, err := store.GetChunksBySourceURI(ctx, c.pool, e.SourceURI, evidenceChunksPerEdge, wall)
-				if err != nil {
-					return nil, fmt.Errorf("join evidence: %w", err)
-				}
-				res.EvidenceChunks = append(res.EvidenceChunks, evidence...)
-			}
 		}
 	}
 
-	// Batch-resolve any endpoint names not already known from the admitted nodes.
-	var missing []string
-	for _, e := range collected {
-		if _, ok := names[e.FromID]; !ok {
-			missing = append(missing, e.FromID)
-		}
-		if _, ok := names[e.ToID]; !ok {
-			missing = append(missing, e.ToID)
-		}
-	}
-	if len(missing) > 0 {
-		resolved, err := store.NodeNamesByIDs(ctx, c.pool, missing)
-		if err != nil {
-			return nil, fmt.Errorf("resolve edge endpoints: %w", err)
-		}
-		for id, name := range resolved {
-			names[id] = name
-		}
-	}
-	for _, e := range collected {
-		res.Edges = append(res.Edges, EdgeView{Edge: e, FromName: names[e.FromID], ToName: names[e.ToID]})
+	res.Edges, err = c.edgeViews(ctx, collected, wall)
+	if err != nil {
+		return nil, err
 	}
 
 	// A scoped query that surfaced only global results is a silent fallback: the
@@ -209,17 +184,4 @@ func onlyGlobal(res *RecallResult) bool {
 		}
 	}
 	return true
-}
-
-// nodeName resolves a node id to its canonical name, caching lookups.
-func (c *Core) nodeName(ctx context.Context, cache map[string]string, id string) string {
-	if name, ok := cache[id]; ok {
-		return name
-	}
-	node, err := store.GetNodeByID(ctx, c.pool, id)
-	if err != nil || node == nil {
-		return ""
-	}
-	cache[id] = node.CanonicalName
-	return node.CanonicalName
 }

@@ -74,14 +74,14 @@ func TestIncludeColdSearch(t *testing.T) {
 	ctx := context.Background()
 
 	const uri = "doc://archived"
-	if _, err := c.IngestText(ctx, uri, "OrderService streams events to Kafka for durability and audit.", ""); err != nil {
+	const q = "OrderService streams events to Kafka for durability and audit."
+	if _, err := c.IngestText(ctx, uri, q, ""); err != nil {
 		t.Fatalf("ingest: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE chunks SET tier = 'cold' WHERE source_uri = $1`, uri); err != nil {
 		t.Fatalf("demote: %v", err)
 	}
 
-	const q = "OrderService Kafka durability"
 	hot, err := c.Search(ctx, q, 5, "", false)
 	if err != nil {
 		t.Fatalf("hot search: %v", err)

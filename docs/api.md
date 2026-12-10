@@ -26,7 +26,7 @@ Primary agent access is over **MCP** (stdio), not this API — see
 | `/health` | — | corpus/graph health metrics + version + p50/p95 latency |
 | `/system` | — | process + container memory, DB size, pool saturation, derived status |
 | `/search` | `q` (required), `k`, `project` | ranked chunk hits (hybrid dense+FTS) |
-| `/recall` | `q` (required), `project` | evidence bundle: chunks + nodes + edges (with `why`) + evidence + `scope`/`scope_fallback` |
+| `/recall` | `q` (required), `project` | chunks + nodes + edges (with `why`) + `scope`/`scope_fallback` + legacy `EvidenceChunks` (always `null`) |
 | `/node` | `name` or `id` (one required), `project`, `as_of` | one entity's full record + edges; `as_of` (RFC3339 / `YYYY-MM-DD`) returns its state at a past date |
 | `/graph` | `limit` | bounded node/edge snapshot for visualization |
 | `/consolidate` | — | librarian report (merge/split/conflict/stale/rollup candidates); read-only |

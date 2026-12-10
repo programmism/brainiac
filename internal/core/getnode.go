@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/programmism/brainiac/internal/model"
@@ -14,6 +15,8 @@ import (
 // full record and relationships" without a query.
 type NodeDetail struct {
 	Node model.Node `json:"node"`
+	// Candidates contains all visible matches, including Node, for an ambiguous name.
+	Candidates []model.Node `json:"candidates,omitempty"`
 	// Trust is the node's derived trust (#375): TrustUntrusted when the entity is
 	// known *only* through untrusted content (every current edge is untrusted),
 	// else TrustTrusted. A node accrues from many sources, so trust is computed
@@ -44,93 +47,92 @@ func deriveNodeTrust(edges []EdgeView) string {
 }
 
 // GetNode looks up one entity — by id when non-empty, otherwise by canonical name
-// within the project's lens (the project's own scope first, then global) — and
-// returns it with its edges (including supersedes history) resolved for citation.
+// within the project's lens — and returns the primary match with its edges
+// (including supersedes history) and any candidates for an ambiguous name.
 // Returns (nil, nil) when nothing matches.
 func (c *Core) GetNode(ctx context.Context, id, name, project string) (*NodeDetail, error) {
-	node, wall, err := c.resolveNode(ctx, id, name, project)
-	if err != nil || node == nil {
-		return nil, err
-	}
-	edges, err := store.EdgesForNode(ctx, c.pool, node.ID, true, maxEdgesPerNode, wall)
-	if err != nil {
-		return nil, fmt.Errorf("get node edges: %w", err)
-	}
-	views := c.edgeViews(ctx, node, edges)
-	return &NodeDetail{Node: *node, Trust: deriveNodeTrust(views), Edges: views}, nil
+	return c.getNode(ctx, id, name, project, nil)
 }
 
 // GetNodeAsOf answers "what did we think about X on date Y": the entity and only
 // the relationships that were live at asOf — created by then and not yet
 // superseded (#200). Returns (nil, nil) if the entity did not yet exist at asOf.
 func (c *Core) GetNodeAsOf(ctx context.Context, id, name, project string, asOf time.Time) (*NodeDetail, error) {
-	node, wall, err := c.resolveNode(ctx, id, name, project)
-	if err != nil || node == nil {
+	return c.getNode(ctx, id, name, project, &asOf)
+}
+
+func (c *Core) getNode(ctx context.Context, id, name, project string, asOf *time.Time) (*NodeDetail, error) {
+	_, wall := c.readScope(ctx, project)
+	matches, err := c.resolveNodeMatches(ctx, id, name, project, asOf, wall)
+	if err != nil {
+		return nil, fmt.Errorf("get node: %w", err)
+	}
+	if len(matches) == 0 {
+		return nil, nil
+	}
+	node := matches[0]
+	var edges []model.Edge
+	if asOf == nil {
+		edges, err = store.EdgesForNode(ctx, c.pool, node.ID, true, maxEdgesPerNode, wall)
+	} else {
+		edges, err = store.EdgesForNodeAsOf(ctx, c.pool, node.ID, *asOf, maxEdgesPerNode, wall)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get node edges: %w", err)
+	}
+	views, err := c.edgeViews(ctx, edges, wall)
+	if err != nil {
 		return nil, err
 	}
-	if node.CreatedAt.After(asOf) {
-		return nil, nil // the entity didn't exist yet
+	if views == nil {
+		views = []EdgeView{}
 	}
-	edges, err := store.EdgesForNodeAsOf(ctx, c.pool, node.ID, asOf, maxEdgesPerNode, wall)
-	if err != nil {
-		return nil, fmt.Errorf("get node edges as-of: %w", err)
+	detail := &NodeDetail{Node: node, Trust: deriveNodeTrust(views), Edges: views}
+	if len(matches) > 1 {
+		detail.Candidates = matches
 	}
-	views := c.edgeViews(ctx, node, edges)
-	return &NodeDetail{Node: *node, Trust: deriveNodeTrust(views), Edges: views}, nil
+	return detail, nil
 }
 
-// resolveNode looks up one entity by id or name (name honoring the read wall /
-// project lens) and withholds a node outside the caller's wall. Returns the
-// effective wall for the subsequent edge read.
-func (c *Core) resolveNode(ctx context.Context, id, name, project string) (*model.Node, store.Wall, error) {
-	var (
-		node *model.Node
-		err  error
-	)
-	_, wall := c.readScope(ctx, project)
-	switch {
-	case id != "":
-		node, err = store.GetNodeByID(ctx, c.pool, id)
-	case name != "":
-		if PrincipalFrom(ctx) != nil {
-			// Under a principal a bare name resolves within the caller's readable
-			// namespace(s), not the global scope (#120).
-			node, err = store.GetNodeByNameWalled(ctx, c.pool, name, wall)
-		} else {
-			scopeKey := model.ScopeKey(discFromProject(project))
-			node, err = store.GetNodeByCanonicalNameScoped(ctx, c.pool, name, scopeKey)
-			if err == nil && node == nil && scopeKey != "" {
-				// A project name lookup falls back to the global entity of that name.
-				node, err = store.GetNodeByCanonicalNameScoped(ctx, c.pool, name, "")
-			}
+// resolveNodeMatches puts the primary match first, followed by any other visible
+// current nodes with the same canonical name.
+func (c *Core) resolveNodeMatches(ctx context.Context, id, name, project string, asOf *time.Time, wall store.Wall) ([]model.Node, error) {
+	if id != "" {
+		node, err := store.GetNodeByID(ctx, c.pool, id)
+		if err != nil || node == nil {
+			return nil, err
 		}
-	default:
-		return nil, wall, nil
+		if !c.visibleToPrincipal(ctx, node.Discriminators) || (asOf != nil && node.CreatedAt.After(*asOf)) {
+			return nil, nil
+		}
+		return []model.Node{*node}, nil
 	}
-	if err != nil {
-		return nil, wall, fmt.Errorf("get node: %w", err)
+	if name == "" {
+		return nil, nil
 	}
-	if node == nil {
-		return nil, wall, nil
+	if PrincipalFrom(ctx) != nil {
+		// The newest visible match remains primary under a principal.
+		return store.FindCurrentNodesByName(ctx, c.pool, name, asOf, wall)
 	}
-	// Withhold a node outside the caller's read wall — an id/name guess across the
-	// wall must read as "not found", never leak the row (#120).
-	if !c.visibleToPrincipal(ctx, node.Discriminators) {
-		return nil, wall, nil
+	if project != "" {
+		wall = store.Namespaces([]string{project, ""})
 	}
-	return node, wall, nil
-}
-
-// edgeViews resolves each edge's endpoint names for citation.
-func (c *Core) edgeViews(ctx context.Context, node *model.Node, edges []model.Edge) []EdgeView {
-	names := map[string]string{node.ID: node.CanonicalName}
-	views := make([]EdgeView, 0, len(edges))
-	for _, e := range edges {
-		views = append(views, EdgeView{
-			Edge:     e,
-			FromName: c.nodeName(ctx, names, e.FromID),
-			ToName:   c.nodeName(ctx, names, e.ToID),
-		})
+	matches, err := store.FindCurrentNodesByName(ctx, c.pool, name, asOf, wall)
+	if err != nil || len(matches) < 2 {
+		return matches, err
 	}
-	return views
+	// Preserve the legacy Layer 1 choice: exact project scope, then exact global.
+	scopeKey := model.ScopeKey(discFromProject(project))
+	primary := slices.IndexFunc(matches, func(n model.Node) bool {
+		return model.ScopeKey(n.Discriminators) == scopeKey
+	})
+	if primary < 0 && project != "" {
+		primary = slices.IndexFunc(matches, func(n model.Node) bool { return len(n.Discriminators) == 0 })
+	}
+	if primary > 0 {
+		node := matches[primary]
+		copy(matches[1:primary+1], matches[:primary])
+		matches[0] = node
+	}
+	return matches, nil
 }

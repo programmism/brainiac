@@ -25,16 +25,17 @@ func TestRerankerReordersResults(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
-	// Two chunks that both match the query lexically.
+	// Two chunks that both match the query lexically and pass the cosine cutoff.
+	const query = "widget report"
+	emb, _ := hashEmbedder{}.Embed(ctx, query)
 	for _, uri := range []string{"doc://a", "doc://b"} {
-		emb, _ := hashEmbedder{}.Embed(ctx, "widget "+uri)
 		if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: "the widget report " + uri, Embedding: emb, SourceURI: uri}); err != nil {
 			t.Fatalf("insert %s: %v", uri, err)
 		}
 	}
 
 	withRerank := New(pool, hashEmbedder{}, density.New(), WithReranker(reverseReranker{}))
-	hits, err := withRerank.Search(ctx, "widget report", 10, "", false)
+	hits, err := withRerank.Search(ctx, query, 10, "", false)
 	if err != nil || len(hits) < 2 {
 		t.Fatalf("search: hits=%d err=%v", len(hits), err)
 	}

@@ -147,5 +147,6 @@ func (c *Core) IngestTextWithTrust(ctx context.Context, sourceURI, text, project
 		stats.Failed++
 		return stats, err
 	}
+	c.auditScopedWrite(ctx, "add_document", sourceURI, project)
 	return stats, nil
 }

@@ -138,7 +138,24 @@ ALTER TABLE edges  SET (autovacuum_vacuum_scale_factor = 0.05);
 (The default `0.2` scale factor waits until 20% of a table is dead — too lax for
 churny tables; `0.05` vacuums at 5%.)
 
-**HNSW index maintenance.** The hot-tier vector index is partial
+### Rebuild embeddings
+
+After changing the embedding model or its document prefix, use the same embedding configuration
+as the app and run both commands to refresh the corpus:
+
+```bash
+kb reembed           # chunks, from stored raw text
+kb reembed --nodes   # nodes, from stored summaries
+```
+
+In Compose, use `docker compose exec app /kb reembed --nodes` for the node pass. The node pass
+reports how many vectors it updated. If it stops early, you can rerun it with the same configuration.
+Legacy nodes with a vector and no summary are skipped. Their original summary text was never
+stored and cannot be recovered through re-embedding.
+
+### Vector index maintenance
+
+The hot-tier vector index is partial
 (`chunks_embedding_hot_idx WHERE tier = 'hot'`, plus `nodes_summary_embedding_idx`).
 Heavy re-embedding / tier flips can bloat it and drift recall. After a large
 backfill or re-embed, rebuild without taking a write lock:

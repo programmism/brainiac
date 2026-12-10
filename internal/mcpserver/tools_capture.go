@@ -59,27 +59,14 @@ func linkTool(c *core.Core) mcp.ToolHandlerFor[linkIn, linkOut] {
 	}
 }
 
-// captureIn is the one-shot decision-capture macro (#281): both entities + the
-// rationale in a single call, so the everyday "record this" path doesn't require
-// learning remember + link separately.
 func captureTool(c *core.Core) mcp.ToolHandlerFor[captureIn, captureOut] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in captureIn) (*mcp.CallToolResult, captureOut, error) {
-		disc := core.Discriminators(in.Project, nil)
-		// Optional summaries so entities aren't bare; Link creates them anyway, but a
-		// summary makes them semantically searchable.
-		if in.SubjectSummary != "" {
-			if _, err := c.Remember(ctx, core.RememberInput{CanonicalName: in.Subject, Summary: in.SubjectSummary, Discriminators: disc}); err != nil {
-				return nil, captureOut{}, err
-			}
-		}
-		if in.ObjectSummary != "" {
-			if _, err := c.Remember(ctx, core.RememberInput{CanonicalName: in.Object, Summary: in.ObjectSummary, Discriminators: disc}); err != nil {
-				return nil, captureOut{}, err
-			}
-		}
-		edge, err := c.Link(ctx, core.LinkInput{
-			From: in.Subject, Type: in.Relation, To: in.Object, Why: in.Why,
-			SourceURI: in.SourceURI, Author: in.Author, Discriminators: disc,
+		edge, err := c.Capture(ctx, core.CaptureInput{
+			LinkInput: core.LinkInput{
+				From: in.Subject, Type: in.Relation, To: in.Object, Why: in.Why,
+				SourceURI: in.SourceURI, Author: in.Author, Discriminators: core.Discriminators(in.Project, nil),
+			},
+			FromSummary: in.SubjectSummary, ToSummary: in.ObjectSummary,
 		})
 		if err != nil {
 			return nil, captureOut{}, err
@@ -97,9 +84,9 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		}
 		out := recallOut{
 			Chunks:        make([]chunkDTO, 0, len(res.Chunks)),
-			Nodes:         make([]nodeDTO, 0, len(res.Nodes)),
+			Nodes:         make([]recallNodeDTO, 0, len(res.Nodes)),
 			Edges:         make([]edgeDTO, 0, len(res.Edges)),
-			Evidence:      make([]chunkDTO, 0, len(res.EvidenceChunks)),
+			Evidence:      []chunkDTO{},
 			Scope:         res.Scope,
 			ScopeFallback: res.ScopeFallback,
 		}
@@ -107,17 +94,10 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 			out.Chunks = append(out.Chunks, chunkDTO{Text: h.Text, SourceURI: h.SourceURI, Distance: h.Distance, Scope: h.Scope, Trust: untrustedTag(h.Trust)})
 		}
 		for _, n := range res.Nodes {
-			out.Nodes = append(out.Nodes, toNodeDTO(n))
+			out.Nodes = append(out.Nodes, recallNodeDTO{nodeDTO: toNodeDTO(n.Node), Reason: n.Reason, Distance: n.Distance})
 		}
 		for _, e := range res.Edges {
-			out.Edges = append(out.Edges, edgeDTO{
-				From: e.FromName, Type: e.Edge.Type, To: e.ToName,
-				Why: e.Edge.Why, SourceURI: e.Edge.SourceURI, Status: string(e.Edge.Status),
-				Trust: untrustedTag(e.Edge.Trust),
-			})
-		}
-		for _, ch := range res.EvidenceChunks {
-			out.Evidence = append(out.Evidence, chunkDTO{Text: ch.Text, SourceURI: ch.SourceURI})
+			out.Edges = append(out.Edges, toEdgeDTO(e))
 		}
 		summary := fmt.Sprintf("recall: %d chunk(s), %d node(s), %d edge(s)", len(out.Chunks), len(out.Nodes), len(out.Edges))
 		if out.ScopeFallback {

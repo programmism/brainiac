@@ -57,8 +57,8 @@ flowchart LR
 | **1 · Semantic search** | text chunks + embedding vectors | automatic pipeline (chunk → embed → store) | "find things about X" |
 | **2 · Knowledge graph** | entities (nodes) + relationships (edges) with `why`/provenance/author | **you or your agent**, via `remember`/`link` — *not* an extraction LLM | "*why* is X like this / what depends on it" |
 
-When you **`recall`**, Brainiac blends both — nearest chunks *plus* the relevant
-graph and the raw evidence behind it — and hands your agent a cited evidence bundle.
+When you **`recall`**, Brainiac returns relevant chunks and graph relationships with
+their source provenance so your agent can cite them.
 Brainiac never writes prose; it retrieves, the agent synthesizes.
 
 ---

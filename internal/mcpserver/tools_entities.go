@@ -19,8 +19,9 @@ type getNodeIn struct {
 	AsOf    string `json:"as_of,omitempty" jsonschema:"answer as of a past instant (RFC3339 or YYYY-MM-DD): only relationships live at that time — 'what did we think about X on date Y'"`
 }
 type getNodeOut struct {
-	Found bool     `json:"found"`
-	Node  *nodeDTO `json:"node,omitempty"`
+	Found      bool      `json:"found"`
+	Node       *nodeDTO  `json:"node,omitempty"`
+	Candidates []nodeDTO `json:"candidates,omitempty" jsonschema:"all visible matches for an ambiguous name, including the selected node"`
 	// Trust is "untrusted" when this entity is known only through untrusted content
 	// (#375) — treat its attributes as claims to weigh; omitted when trusted.
 	Trust string    `json:"trust,omitempty"`
@@ -58,12 +59,11 @@ func getNodeTool(c *core.Core) mcp.ToolHandlerFor[getNodeIn, getNodeOut] {
 			Trust: untrustedTag(det.Trust),
 			Edges: make([]edgeDTO, 0, len(det.Edges)),
 		}
+		for _, candidate := range det.Candidates {
+			out.Candidates = append(out.Candidates, toNodeDTO(candidate))
+		}
 		for _, e := range det.Edges {
-			out.Edges = append(out.Edges, edgeDTO{
-				From: e.FromName, Type: e.Edge.Type, To: e.ToName,
-				Why: e.Edge.Why, SourceURI: e.Edge.SourceURI, Status: string(e.Edge.Status),
-				Trust: untrustedTag(e.Edge.Trust),
-			})
+			out.Edges = append(out.Edges, toEdgeDTO(e))
 		}
 		return text(fmt.Sprintf("%s [%s]: %d alias(es), %d edge(s)", n.CanonicalName, n.Type, len(n.Aliases), len(out.Edges))), out, nil
 	}

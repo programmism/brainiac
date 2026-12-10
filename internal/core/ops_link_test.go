@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/programmism/brainiac/internal/model"
@@ -64,6 +65,88 @@ func TestLinkIsIdempotent(t *testing.T) {
 	if edges[0].Why != "second" {
 		t.Errorf("rationale not refreshed on re-link: %q", edges[0].Why)
 	}
+}
+
+func TestLinkEndpointSeedsRecall(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+	const from = "Quartz Mill"
+	const to = "Copper Bin"
+	const query = "where is ore processed?"
+	c.embedder = angleEmbedder{angles: map[string]float64{from: 0, query: 0}}
+
+	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	if err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	res, err := c.Recall(ctx, query, "")
+	if err != nil {
+		t.Fatalf("recall: %v", err)
+	}
+	if len(res.Nodes) != 1 || res.Nodes[0].ID != edge.FromID {
+		t.Fatalf("expected the new source endpoint as the sole seed: %+v", res.Nodes)
+	}
+	seed := res.Nodes[0]
+	if seed.Summary != from || seed.Type != "" || len(seed.Aliases) != 0 || seed.Status != model.StatusCurrent {
+		t.Errorf("unexpected fallback metadata: %+v", seed)
+	}
+	if !containsEdge(res.Edges, from, to, "feeds") {
+		t.Errorf("recall did not traverse the new edge: %+v", res.Edges)
+	}
+
+	const summary = "Crushes ore before sorting"
+	updated, err := c.Remember(ctx, RememberInput{CanonicalName: from, Summary: summary})
+	if err != nil {
+		t.Fatalf("remember: %v", err)
+	}
+	if updated.Created || updated.Node.ID != edge.FromID || updated.Node.Summary != summary {
+		t.Errorf("remember should replace the fallback on the same node: %+v", updated)
+	}
+}
+
+func TestLinkEmbeddingFailureLeavesNoEndpoints(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+	const from = "Quartz Mill"
+	const to = "Copper Bin"
+	embedder := &linkTestEmbedder{failOn: to, err: errors.New("test embedding failure")}
+	c.embedder = embedder
+
+	if _, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to}); !errors.Is(err, embedder.err) {
+		t.Fatalf("link error = %v, want embedding error", err)
+	}
+	for _, name := range []string{from, to} {
+		n, err := store.GetNodeByCanonicalName(ctx, pool, name)
+		if err != nil || n != nil {
+			t.Fatalf("lookup %q after failure = %+v, %v; want no node", name, n, err)
+		}
+	}
+
+	embedder.failOn = ""
+	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	if err != nil {
+		t.Fatalf("retry link: %v", err)
+	}
+	embedder.failOn = to
+	repeated, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	if err != nil || repeated.ID != edge.ID {
+		t.Fatalf("relink existing endpoints = %+v, %v; want the same edge without embedding", repeated, err)
+	}
+}
+
+type linkTestEmbedder struct {
+	hashEmbedder
+	failOn string
+	err    error
+}
+
+func (e *linkTestEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
+	if text == e.failOn {
+		return nil, e.err
+	}
+	return e.hashEmbedder.Embed(ctx, text)
 }
 
 func TestSearchReturnsNearestChunk(t *testing.T) {

@@ -60,6 +60,7 @@ func (c *Core) SyncDeletions(ctx context.Context, conn plugins.SourceConnector, 
 		if derr != nil {
 			return stats, derr
 		}
+		c.audit(ctx, "sync_deletions", uri, "")
 		stats.Deleted += int(deleted)
 		stats.DeletedDocs++
 	}
@@ -102,6 +103,7 @@ func (c *Core) ApplyChanges(ctx context.Context, conn plugins.SourceConnector, o
 			if derr != nil {
 				return stats, derr
 			}
+			c.audit(ctx, "apply_changes", change.SourceURI, "")
 			stats.Deleted += int(deleted)
 			stats.DeletedDocs++
 		case plugins.ChangeUpserted:

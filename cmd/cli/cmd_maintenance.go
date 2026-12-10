@@ -155,9 +155,10 @@ func reindexCmd() *cobra.Command {
 }
 
 func reembedCmd() *cobra.Command {
-	return &cobra.Command{
+	var nodes bool
+	cmd := &cobra.Command{
 		Use:   "reembed",
-		Short: "Re-embed all chunks from stored raw text (after an embedding-model change)",
+		Short: "Re-embed chunks from stored text or nodes from stored summaries",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			cfg, pool, err := connect(ctx)
@@ -166,7 +167,17 @@ func reembedCmd() *cobra.Command {
 			}
 			defer pool.Close()
 
-			n, err := buildCore(cfg, pool).Reembed(ctx)
+			c := buildCore(cfg, pool)
+			if nodes {
+				n, err := c.ReembedNodes(ctx)
+				if err != nil {
+					return fmt.Errorf("re-embed nodes stopped after %d updates: %w", n, err)
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "re-embedded %d nodes\n", n)
+				return nil
+			}
+
+			n, err := c.Reembed(ctx)
 			if err != nil {
 				return err
 			}
@@ -174,4 +185,6 @@ func reembedCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&nodes, "nodes", false, "Re-embed nodes with stored summaries")
+	return cmd
 }

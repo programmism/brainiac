@@ -30,7 +30,7 @@ func TestMigrate(t *testing.T) {
 		t.Fatalf("migrate (second run): %v", err)
 	}
 
-	for _, table := range []string{"chunks", "nodes", "edges", "chunk_sources", "extraction_batches", "extraction_batch_items", "oauth_credentials", "schema_migrations"} {
+	for _, table := range []string{"chunks", "nodes", "edges", "chunk_sources", "extraction_batches", "extraction_batch_items", "oauth_credentials", "recall_log", "schema_migrations"} {
 		var exists bool
 		err := pool.QueryRow(ctx,
 			`SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = $1)`,
@@ -50,6 +50,7 @@ func TestMigrate(t *testing.T) {
 		"edges_from_current_idx", "edges_to_current_idx", "nodes_project_current_idx",
 		"nodes_superseded_at_idx", "edges_superseded_at_idx",
 		"chunks_content_scope_trust_uniq", // #393 dedup key
+		"recall_log_at_idx",
 	} {
 		var exists bool
 		err := pool.QueryRow(ctx,

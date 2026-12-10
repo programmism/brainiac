@@ -92,11 +92,12 @@ func normalizeMention(s string) string {
 // with every non-alphanumeric run treated as a word boundary ("Order Service"
 // matches "...the order-service..."); names or aliases with fewer than minLen
 // alphanumeric characters are skipped so short tokens don't match noise.
+// The longest matching label ranks first, measured in alphanumeric characters.
+// Canonical names win ties against aliases, then node ID breaks remaining ties.
 //
-// This is the lexical half of node retrieval. Names and aliases are not embedded
-// anywhere (only a node's Summary is), so a query that literally names an entity
-// — e.g. "who is <nickname>?" where the nickname is an alias — has no vector path
-// to it and must be reached lexically (recall precision fix).
+// This is the lexical half of node retrieval. A query that literally names an
+// entity can reach it even if the name or alias is absent from its summary or
+// the node has no summary embedding.
 func FindNodesByMention(ctx context.Context, db DBTX, query string, minLen int, scope ScopeFilter, wall Wall) ([]model.Node, error) {
 	norm := normalizeMention(query)
 	if norm == "" {
@@ -106,17 +107,21 @@ func FindNodesByMention(ctx context.Context, db DBTX, query string, minLen int, 
 	rows, err := db.Query(ctx, `
 		SELECT `+nodeCols+`
 		FROM nodes
+		CROSS JOIN LATERAL (
+		    SELECT length(replace(phrase, ' ', '')) AS match_length, ordinality = 1 AS is_canonical
+		    FROM unnest(ARRAY[canonical_name] || aliases) WITH ORDINALITY AS labels(label, ordinality)
+		    CROSS JOIN LATERAL (
+		        SELECT btrim(regexp_replace(lower(label), '[^a-z0-9]+', ' ', 'g')) AS phrase
+		    ) AS normalized
+		    WHERE length(replace(phrase, ' ', '')) >= $2
+		      AND position(' ' || phrase || ' ' IN $1) > 0
+		    ORDER BY match_length DESC, is_canonical DESC
+		    LIMIT 1
+		) AS best_mention
 		WHERE status = 'current'
 		  AND (cardinality($3::text[]) = 0 OR scope_key = ANY($3::text[]))
 		  AND `+projectClause(4)+`
-		  AND (
-		        ( length(regexp_replace(lower(canonical_name), '[^a-z0-9]', '', 'g')) >= $2
-		          AND position(' ' || btrim(regexp_replace(lower(canonical_name), '[^a-z0-9]+', ' ', 'g')) || ' ' IN $1) > 0 )
-		     OR EXISTS (
-		          SELECT 1 FROM unnest(aliases) AS a
-		          WHERE length(regexp_replace(lower(a), '[^a-z0-9]', '', 'g')) >= $2
-		            AND position(' ' || btrim(regexp_replace(lower(a), '[^a-z0-9]+', ' ', 'g')) || ' ' IN $1) > 0 )
-		  )
+		ORDER BY best_mention.match_length DESC, best_mention.is_canonical DESC, nodes.id
 		LIMIT 32`, padded, minLen, scope.arg(), wall.arg())
 	if err != nil {
 		return nil, err

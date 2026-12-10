@@ -23,16 +23,22 @@ func TestGetNodeAsOf(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
-	t0 := time.Now() // before the entity exists
-	time.Sleep(15 * time.Millisecond)
+	// Writes use the database clock, which can differ from the host clock.
+	databaseTime := func() time.Time {
+		t.Helper()
+		var timestamp time.Time
+		if err := pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&timestamp); err != nil {
+			t.Fatalf("read database time: %v", err)
+		}
+		return timestamp
+	}
+	t0 := databaseTime() // before the entity exists
 
 	edge, err := c.Link(ctx, LinkInput{From: "App", Type: "writes_to", To: "Kafka", Why: "event bus"})
 	if err != nil {
 		t.Fatalf("link: %v", err)
 	}
-	time.Sleep(15 * time.Millisecond)
-	asOfWhileLive := time.Now() // edge created, not yet retired
-	time.Sleep(15 * time.Millisecond)
+	asOfWhileLive := databaseTime() // edge created, not yet retired
 
 	if err := c.RetireEdge(ctx, edge.ID); err != nil {
 		t.Fatalf("retire: %v", err)
@@ -51,7 +57,7 @@ func TestGetNodeAsOf(t *testing.T) {
 		t.Fatalf("as-of-while-live should show the edge: %+v", detLive)
 	}
 	// As of now, after retirement → the edge is gone from the as-of view.
-	detNow, err := c.GetNodeAsOf(ctx, "", "App", "", time.Now())
+	detNow, err := c.GetNodeAsOf(ctx, "", "App", "", databaseTime())
 	if err != nil {
 		t.Fatalf("as-of now: %v", err)
 	}

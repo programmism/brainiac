@@ -174,19 +174,25 @@ func (c *Core) Proposals(ctx context.Context, limit int) (*ProposalQueue, error)
 
 // ApproveNode promotes a proposed node to current (live in the memory).
 func (c *Core) ApproveNode(ctx context.Context, id string) error {
-	if _, err := c.assertNodeWritable(ctx, c.pool, id); err != nil {
-		return err
-	}
-	return store.UpdateNodeStatus(ctx, c.pool, id, model.StatusCurrent)
+	return c.reviewNode(ctx, id, "approve_node", model.StatusCurrent)
 }
 
 // RejectNode retires a proposed node (kept as a historical record, out of every
 // read) rather than deleting it, preserving the trail of what was suggested.
 func (c *Core) RejectNode(ctx context.Context, id string) error {
-	if _, err := c.assertNodeWritable(ctx, c.pool, id); err != nil {
+	return c.reviewNode(ctx, id, "reject_node", model.StatusHistorical)
+}
+
+func (c *Core) reviewNode(ctx context.Context, id, operation string, status model.Status) error {
+	node, err := c.assertNodeWritable(ctx, c.pool, id)
+	if err != nil {
 		return err
 	}
-	return store.UpdateNodeStatus(ctx, c.pool, id, model.StatusHistorical)
+	if err := store.UpdateNodeStatus(ctx, c.pool, id, status); err != nil {
+		return err
+	}
+	c.audit(ctx, operation, id, node.Discriminators["project"])
+	return nil
 }
 
 // ApproveEdge promotes a proposed edge to current, first promoting any still-
@@ -194,26 +200,34 @@ func (c *Core) RejectNode(ctx context.Context, id string) error {
 // current edge already covers the same (from, to, type), the proposal is retired
 // instead of promoted — the live memory already holds that relationship.
 func (c *Core) ApproveEdge(ctx context.Context, id string) error {
-	return store.WithTx(ctx, c.pool, func(db store.DBTX) error {
+	var updated int64
+	err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		conflict, err := store.CurrentEdgeConflict(ctx, db, id)
 		if err != nil {
 			return err
 		}
 		if conflict {
-			_, err := store.UpdateEdgeStatus(ctx, db, id, model.StatusHistorical)
+			updated, err = store.UpdateEdgeStatus(ctx, db, id, model.StatusHistorical)
 			return err
 		}
 		if err := store.PromoteProposedEndpoints(ctx, db, id); err != nil {
 			return err
 		}
-		_, err = store.UpdateEdgeStatus(ctx, db, id, model.StatusCurrent)
+		updated, err = store.UpdateEdgeStatus(ctx, db, id, model.StatusCurrent)
 		return err
 	})
+	if err == nil && updated > 0 {
+		c.audit(ctx, "approve_edge", id, "")
+	}
+	return err
 }
 
 // RejectEdge retires a proposed edge (historical), leaving its endpoint nodes for
 // separate review.
 func (c *Core) RejectEdge(ctx context.Context, id string) error {
-	_, err := store.UpdateEdgeStatus(ctx, c.pool, id, model.StatusHistorical)
+	updated, err := store.UpdateEdgeStatus(ctx, c.pool, id, model.StatusHistorical)
+	if err == nil && updated > 0 {
+		c.audit(ctx, "reject_edge", id, "")
+	}
 	return err
 }

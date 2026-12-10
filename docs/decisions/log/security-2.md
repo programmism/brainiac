@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Version audit rows and cover all MCP verbs
+
+Attribute composite capture to its own verb while retaining its component writes, log both
+consolidation modes, and record edge and proposal status changes. MCP reads record the operation
+and actor without copying query text or returned data. Existing and rolling-upgrade legacy
+writer rows get version 1 via the column default. The current writer inserts version 2
+explicitly so readers can compare audit entries within the applicable schema.
+
 ### 2026-07-16 — Write audit log (#267, security P0)
 
 A company memory of sensitive data must answer

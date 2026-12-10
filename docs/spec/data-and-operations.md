@@ -55,13 +55,21 @@ commands — same functions underneath.
 | `search(query, k, filters)` | Vector search Layer 1 (hot tier) → chunks + provenance |
 | `remember(node)` | Upsert node with semantic dedup check (flags dups, never auto-merges) |
 | `link(from, type, to, why, source, author)` | Insert edge with rationale + provenance |
-| `recall(query)` | Vector search + graph traversal (incl. `supersedes` history) + join raw chunks → cited evidence bundle |
+| `recall(query)` | Hybrid chunk search + graph traversal (incl. `supersedes` history) → chunks and graph with provenance |
 | `supersede(old, new)` | Replacement-not-deletion |
 | `flag_stale(edge)` / `confirm(edge)` | Staleness lifecycle |
 | `propose_merges()` | Dedup candidates for consolidation |
 | `consolidate(options)` | The librarian pass (§8) |
 | `ingest(source, opts)` | connector → select → chunk → embed → store |
+| `reembed` | Rebuild chunk embeddings from stored raw text |
+| `reembed --nodes` | Rebuild node summary embeddings from stored summaries |
 | `health()` | Metrics (§9) |
+
+**Re-embedding** is a CLI maintenance operation. Both modes use the configured document embedder
+and apply its task prefix when enabled. The node mode covers current and historical nodes across all
+scopes and fills missing vectors when a summary exists. A legacy vector with no stored summary cannot
+be rebuilt because the original text was never saved. The sweep skips these rows and preserves their
+existing vectors. See [operations](../operations.md#rebuild-embeddings) for the commands.
 
 **Client surfaces.** Every operation above is reachable from the CLI. MCP carries the memory verbs
 always, and — on a Layer-1 deployment only — the operator set (`health`, `system_status`, `graph`,
@@ -70,11 +78,89 @@ it writes into. Under hard isolation those are withheld, as the HTTP API already
 writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
-**Retrieval flow (`recall`):** vector search → entity nodes (lexical name/alias match + precision-gated
-`summary_embedding` neighbors, §10) → traverse edges in relevance order → join raw chunks by `source_uri`
-→ Claude synthesizes **with citations**. Every claim maps to `source_uri` + locator. **An answer without
-a source is a quality bug.**
+**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match + precision-gated
+`summary_embedding` neighbors, §10) → traverse edges in relevance order. Clients cite the provenance
+returned with chunks and edges. For compatibility, MCP always returns `evidence: []` and REST returns
+`"EvidenceChunks": null`.
+
+Each recalled node includes a `reason` of `mention` (name or alias in the query) or `semantic`
+(summary embedding match). Semantic results include cosine `distance`, including zero. A node
+matched through both paths is admitted as a mention.
+
+MCP `recall` and `get_node` return endpoint projects and stored lifecycle statuses alongside each
+edge's names and own status. `from_project` and `to_project` are empty for global entities. A current
+edge can touch a historical node. An `as_of` lookup filters relationships by valid time and reports
+the stored endpoint statuses.
+
+`get_node` returns the primary match in `node` and, for an ambiguous canonical name, all visible
+current matches in `candidates`, including the primary match. A principal's read wall and explicit
+project constrain candidates. Without a principal, a project lookup considers that project and
+global matches. The exact project identity takes precedence, followed by the exact global identity.
+Other lookups use the newest eligible match when no exact identity takes precedence. A lookup by
+ID addresses that one entity, and `as_of` excludes candidates created after the given time.
+
+**Recall telemetry.** Each `Core.Recall` call attempts one insert into `recall_log`, including empty
+results and failed calls. The row records its timestamp, requested project (empty for an unscoped
+call), SHA-256 of the trimmed query, success, retrieval latency in microseconds, and counts of chunks,
+nodes, edges, and evidence chunks in the final bundle. `best_distance` is the nearest dense chunk's
+cosine distance before filtering. It is NULL when no dense candidate is measured. `bundle_bytes` is the
+UTF-8 byte length of the compact JSON serialization of `RecallResult`, measured before any adapter
+formatting. A failed call has zero counts and NULL distance and size. A serialization failure leaves the
+size NULL. Latency ends before measurement and insertion. The insert has a one-second timeout. Insert
+failures emit a warning and preserve the recall outcome.
+
+Operators can inspect the last 24 hours directly in Postgres. The NULL distance group includes calls
+without a measured distance, and the success flag identifies failed calls in that group.
+
+```sql
+SELECT project, succeeded, round(best_distance::numeric, 1) AS distance_bucket,
+       count(*) AS calls, sum(bundle_bytes) AS total_bytes,
+       percentile_cont(0.95) WITHIN GROUP (ORDER BY bundle_bytes) AS p95_bytes
+FROM recall_log
+WHERE at >= now() - interval '24 hours'
+GROUP BY project, succeeded, distance_bucket
+ORDER BY project, succeeded, distance_bucket;
+```
+
+Lexical node lookup ranks each node by its longest matching canonical name or alias, measured in
+alphanumeric characters. Ties favor a canonical name match, then ascending node ID. The lookup
+applies this order before taking up to 32 nodes.
+
+**Hybrid chunk search (`search` and `recall`).** Both vector and full-text candidates must have a
+cosine distance at or below `retrieval.max_chunk_distance` (`RETRIEVAL_MAX_CHUNK_DISTANCE`, default
+0.75). Full-text matches require a usable embedding and are filtered before the lexical candidate limit.
+They retain their text rank for fusion and report their cosine distance in `distance`.
+`retrieval.chunk_distance_gap` applies only to vector candidates.
 
 **Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
-`remember`/`link` → core upserts node(s) + edge (with `why`, provenance, author) in one transaction. No
-pipeline LLM; the "extraction" is the chat itself.
+`capture` (or `remember`/`link` separately). Capture records optional endpoint summaries, then uses
+`link` to upsert endpoints and add the edge (with `why`, provenance, author) in one transaction.
+
+When `link` creates an endpoint, it uses the canonical name alone as the fallback summary and embeds it
+when an embedder is configured. The endpoint is `current` with no inferred type or aliases. Only a scoped
+lookup miss requires embedding, and an embedding failure aborts the link before it can persist any new
+endpoints. `remember` can replace the fallback summary and its vector while keeping the node ID and edges.
+
+### Audit coverage
+
+| Verb | Coverage before schema v2 | Recorded operations |
+|---|---|---|
+| `remember`, `link`, `rollup`, `supersede`, `disambiguate`, `merge`, `split` | Direct entries | Same operation names |
+| `capture` | Component writes only | `capture` with the edge ID, plus the component entries |
+| `consolidate` | None | `consolidate`, with target `report` or `refresh` |
+| `edge_status` | None | `confirm`, `flag_stale`, `retire_edge` with the edge ID |
+| `review_proposal` | None | `approve_node`, `reject_node`, `approve_edge`, `reject_edge` with the proposal ID |
+| `add_document`, `ingest` | None | `add_document` with the source URI, `ingest` for a non-dry-run connector import |
+| `search`, `recall`, `get_node`, `proposals`, `health`, `system_status`, `graph`, `logs` | None | MCP tool name for successful reads, without arguments or results |
+| Namespace import, delete and handoff, node/source erasure, retention and cold-tier sweeps | Direct entries | Existing operation names |
+| Source deletion sync and change application, extraction batch submit and poll, re-embedding and manual tier changes | None | `sync_deletions`, `apply_changes`, `submit_extraction_batch`, `poll_extraction_batches`, `reembed`, `set_chunk_tier` |
+
+Audit entries are append-only and best-effort. The acting principal is the token's principal name,
+or `operator` in Layer 1. Targets and namespaces are optional. Edge and proposal status calls
+record an entry when an existing target is updated. The refresh entry is written after the stale
+flags update, even if building the rest of the report then fails. HTTP access logs cover ordinary
+REST reads, including health polling.
+
+Each persisted and displayed row has a `schema_version`. Version 1 identifies legacy entries
+and is the database default for old writers during rolling upgrades. The current writer explicitly
+sets version 2. Compare coverage and fields using the row's version.

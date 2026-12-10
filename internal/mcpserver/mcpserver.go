@@ -61,7 +61,7 @@ func New(c *core.Core, opts Options) *mcp.Server {
 		})
 	}
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "search",
 		Description: "Semantic search over the memory. Returns the most relevant chunks with their source for citation.",
 	}, searchTool(c))
@@ -81,14 +81,14 @@ func New(c *core.Core, opts Options) *mcp.Server {
 		Description: "One-shot capture of a decision or fact: the two entities involved and WHY. Creates both entities (with optional one-line summaries) and links them in a single call — the simplest way to record memory. Prefer this over separate remember+link for everyday capture; reach for the individual verbs only when you need finer control.",
 	}, captureTool(c))
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "recall",
-		Description: "Answer 'why/how' questions: returns relevant chunks, entities, relationships (with rationale) and the raw evidence behind them. Cite every claim by source.",
+		Description: "Answer 'why/how' questions: returns relevant chunks, entities, and relationships with rationale and source provenance. Cite every claim by source.",
 	}, recallTool(c))
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "get_node",
-		Description: "Look up one entity you already know — by name (optionally scoped to a project) or by id — and return its full record (aliases, type, discriminators) plus its relationships. Use after recall surfaces an entity and you need its details, or to check what it links to.",
+		Description: "Look up an entity by name or id and return its full record and relationships. An ambiguous name also returns all visible candidates. Pass a candidate's id for an exact lookup.",
 	}, getNodeTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -118,7 +118,7 @@ func New(c *core.Core, opts Options) *mcp.Server {
 		}, ingestTool(opts.Import))
 	}
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "proposals",
 		Description: "List pending extraction proposals (nodes/edges the local-LLM extractor suggested during ingest) awaiting review. Empty unless the local extractor is enabled. Review these, then approve/reject with review_proposal.",
 	}, proposalsTool(c))
@@ -148,17 +148,17 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 		return
 	}
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "health",
 		Description: "Corpus and graph health: how many chunks, entities and relationships exist, how many are historical or stale, and how deep the review queue is. Use it to sanity-check the memory before trusting a thin recall.",
 	}, healthTool(c))
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "system_status",
 		Description: "Operational status of the deployment: ok/warn/critical with the warnings behind it, uptime, memory against the container limit, database size and connection saturation. Use it when calls are slow or failing.",
 	}, systemStatusTool(c))
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "graph",
 		Description: "A bounded snapshot of the knowledge graph — entities and the relationships between them — for an overview of what the memory holds. For a single entity use get_node; to answer a question use recall.",
 	}, graphTool(c))
@@ -184,7 +184,7 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 	}, edgeStatusTool(c))
 
 	if opts.Logs != nil {
-		mcp.AddTool(s, &mcp.Tool{
+		addReadTool(s, c, &mcp.Tool{
 			Name:        "logs",
 			Description: "Recent server log lines (secrets redacted) from the running app, newest last. Use it to diagnose a failing ingest or a slow call without shell access to the container.",
 		}, logsTool(opts.Logs))

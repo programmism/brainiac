@@ -2,6 +2,43 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Name-derived fallback vectors for new link endpoints
+
+`link` creates missing endpoints with their canonical names as fallback summaries. Embedding the name alone
+lets the endpoint seed vector recall and keeps placeholder tokens out of vector comparisons. The endpoint
+uses the normal current-node identity, and `remember` can replace the fallback with a description in place.
+Embeddings are prepared outside the write transaction, then the endpoints and edge are saved atomically.
+The change applies to newly created endpoints. Existing nodes retain their stored metadata.
+
+### 2026-12-10 — Drop the edge-to-chunk lookup from recall
+
+Exact matches between edge and chunk source URIs are rare. Recall uses chunk search
+and edge provenance for citations, avoiding the extra lookup for each distinct edge
+source URI. The generated MCP output schema still includes `evidence`, and the handler
+returns an empty array. REST retains the legacy `EvidenceChunks` key with a null value.
+
+### 2026-12-10 — Cosine cutoff for lexical chunk matches
+
+Full-text matches could reintroduce chunks rejected by the absolute cosine cutoff during vector search.
+Apply the existing `retrieval.max_chunk_distance` to full-text candidates before the text-rank limit
+and fusion. A qualifying keyword match can still add a chunk that falls outside the vector arm's
+relative gap or candidate pool. Lexical results report the cosine distance used for admission.
+
+### 2026-12-10 — Rank lexical node mentions before limiting
+
+The candidate cap could discard specific mentions because the database chose which 32 matches to
+return. Rank each node by the longest name or alias that matches, measured in alphanumeric characters,
+so a specific phrase can rank above a shorter mention. Break ties by preferring a canonical name match
+and then by node ID so the candidate list is stable.
+
+### 2026-12-10 — Explain recalled nodes and graph endpoints
+
+MCP edge results carry each endpoint's project and lifecycle status so an agent can distinguish a
+current relationship from a historical endpoint. A batched lookup by node ID also respects the
+caller's read wall. Recall identifies the path that admitted each node and includes the cosine
+distance for semantic hits. Ambiguous canonical names expose an optional `candidates` array
+alongside the single `node` object so the inferred MCP output schema stays compatible.
+
 ### 2026-07-18 — Retrieval distance thresholds are config, not consts (#332, retrieval P2)
 
 The four

@@ -24,7 +24,7 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("link: %v", err)
 	}
-	// A chunk behind that provenance.
+	// A searchable chunk with the same source URI as the edge.
 	emb, _ := hashEmbedder{}.Embed(ctx, "orders")
 	if err := store.InsertChunk(ctx, pool, &model.Chunk{
 		Text: "orders are persisted for durability", Embedding: emb, SourceURI: "doc://orders",
@@ -36,17 +36,17 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recall: %v", err)
 	}
-	if len(res.Chunks) == 0 {
-		t.Error("expected vector chunks")
+	if len(res.Chunks) != 1 || res.Chunks[0].SourceURI != "doc://orders" {
+		t.Errorf("expected the matching chunk from search: %+v", res.Chunks)
 	}
-	if !containsNode(res.Nodes, "OrderService") {
+	if !containsRecallNode(res.Nodes, "OrderService") {
 		t.Errorf("expected OrderService in nodes: %+v", res.Nodes)
 	}
 	if !containsEdge(res.Edges, "OrderService", "Postgres", "writes_to") {
 		t.Errorf("expected writes_to edge with names: %+v", res.Edges)
 	}
-	if len(res.EvidenceChunks) == 0 || res.EvidenceChunks[0].SourceURI != "doc://orders" {
-		t.Errorf("expected evidence chunk by source_uri: %+v", res.EvidenceChunks)
+	if len(res.EvidenceChunks) != 0 {
+		t.Errorf("expected no joined evidence chunks: %+v", res.EvidenceChunks)
 	}
 }
 
@@ -84,10 +84,10 @@ func TestRecallLexicalMentionAdmitsNamedEntity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("recall: %v", err)
 	}
-	if !containsNode(res.Nodes, "Dana Quill") {
+	if !containsRecallNode(res.Nodes, "Dana Quill") {
 		t.Errorf("expected the entity admitted via its alias: %+v", res.Nodes)
 	}
-	if containsNode(res.Nodes, "WidgetService") || containsNode(res.Nodes, "GadgetStore") {
+	if containsRecallNode(res.Nodes, "WidgetService") || containsRecallNode(res.Nodes, "GadgetStore") {
 		t.Errorf("dominant-domain nodes leaked into an alias query: %+v", res.Nodes)
 	}
 	if !containsEdge(res.Edges, "Dana Quill", "Blue Team", "member_of") {
@@ -163,6 +163,15 @@ func TestSupersedeMarksHistoricalAndLinks(t *testing.T) {
 	if !containsEdgeID(edges, newR.Node.ID, oldR.Node.ID, "supersedes") {
 		t.Errorf("expected supersedes edge new->old: %+v", edges)
 	}
+}
+
+func containsRecallNode(nodes []RecallNode, name string) bool {
+	for _, n := range nodes {
+		if n.CanonicalName == name {
+			return true
+		}
+	}
+	return false
 }
 
 func containsNode(nodes []model.Node, name string) bool {

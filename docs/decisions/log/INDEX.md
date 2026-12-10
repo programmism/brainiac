@@ -125,6 +125,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Observability
 
+- `2026-12-09` [Hash queries in recall telemetry](observability.md#2026-12-09--hash-queries-in-recall-telemetry)
 - `2026-07-18` [Request-id in 5xx app logs (#348, observability P2)](observability.md#2026-07-18--request-id-in-5xx-app-logs-348-observability-p2)
 - `2026-07-18` [Snapshot-before-migrate + expand/contract discipline (#261, observability/ops P1)](observability.md#2026-07-18--snapshot-before-migrate--expandcontract-discipline-261-observabilityops-p1)
 - `2026-07-18` [Structured JSON app logger + stdlib bridge (#258, observability P1)](observability.md#2026-07-18--structured-json-app-logger--stdlib-bridge-258-observability-p1)
@@ -140,6 +141,11 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-10` [Name-derived fallback vectors for new link endpoints](retrieval.md#2026-12-10--name-derived-fallback-vectors-for-new-link-endpoints)
+- `2026-12-10` [Drop the edge-to-chunk lookup from recall](retrieval.md#2026-12-10--drop-the-edge-to-chunk-lookup-from-recall)
+- `2026-12-10` [Cosine cutoff for lexical chunk matches](retrieval.md#2026-12-10--cosine-cutoff-for-lexical-chunk-matches)
+- `2026-12-10` [Rank lexical node mentions before limiting](retrieval.md#2026-12-10--rank-lexical-node-mentions-before-limiting)
+- `2026-12-10` [Explain recalled nodes and graph endpoints](retrieval.md#2026-12-10--explain-recalled-nodes-and-graph-endpoints)
 - `2026-07-18` [Retrieval distance thresholds are config, not consts (#332, retrieval P2)](retrieval.md#2026-07-18--retrieval-distance-thresholds-are-config-not-consts-332-retrieval-p2)
 - `2026-07-17` [Calibrated (relative) chunk distance gating (#215, retrieval P1)](retrieval.md#2026-07-17--calibrated-relative-chunk-distance-gating-215-retrieval-p1)
 - `2026-07-17` [Sentence-overlap chunking (#214, retrieval P1)](retrieval.md#2026-07-17--sentence-overlap-chunking-214-retrieval-p1)
@@ -160,6 +166,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Security & isolation
 
+- `2026-12-10` [Version audit rows and cover all MCP verbs](security-2.md#2026-12-10--version-audit-rows-and-cover-all-mcp-verbs)
 - `2026-07-18` [Encryption key rotation (#403 part 2, security P2)](security-1.md#2026-07-18--encryption-key-rotation-403-part-2-security-p2)
 - `2026-07-18` [Encrypt node summary + rollup at rest (#403 part 1, security P2)](security-1.md#2026-07-18--encrypt-node-summary--rollup-at-rest-403-part-1-security-p2)
 - `2026-07-18` [Encrypt edge rationale (`why`) at rest (#399, security P2)](security-1.md#2026-07-18--encrypt-edge-rationale-why-at-rest-399-security-p2)
@@ -188,6 +195,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Storage & scale
 
+- `2026-12-10` [Rebuild node vectors from stored summaries](storage.md#2026-12-10--rebuild-node-vectors-from-stored-summaries)
 - `2026-07-19` [Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale](storage.md#2026-07-19--declarative-table-partitioning-rejected-keep-partial-indexes--compaction-418-scale)
 - `2026-07-18` [`kb compact` maintenance command; declarative partitioning deferred (#385, scale P2)](storage.md#2026-07-18--kb-compact-maintenance-command-declarative-partitioning-deferred-385-scale-p2)
 - `2026-07-18` [Current-tier partial indexes to cap the hot working set (#230, scale P1 — safe slice)](storage.md#2026-07-18--current-tier-partial-indexes-to-cap-the-hot-working-set-230-scale-p1--safe-slice)

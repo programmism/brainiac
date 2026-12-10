@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-10 — Rebuild node vectors from stored summaries
+
+`kb reembed --nodes` refreshes summary vectors using the configured document embedding path,
+including its task prefix, so legacy vectors can be refreshed after a model or prefix change.
+Run `kb reembed` separately for chunks. The node pass writes only vectors and skips any row
+whose summary changed during embedding. Rows without a stored summary keep their existing
+vectors because there is no source text to rebuild them from.
+
 ### 2026-07-19 — Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale
 
 P2).** Investigated true `nodes`/`edges` partitioning by `status` and found it breaks a core invariant on

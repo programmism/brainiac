@@ -50,15 +50,15 @@ func RepointEdgeEndpoint(ctx context.Context, db DBTX, edgeID, oldID, newID stri
 }
 
 // FlagStale marks an edge as possibly stale (for human review).
-func FlagStale(ctx context.Context, db DBTX, edgeID string) error {
-	_, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = true WHERE id = $1`, edgeID)
-	return err
+func FlagStale(ctx context.Context, db DBTX, edgeID string) (int64, error) {
+	tag, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = true WHERE id = $1`, edgeID)
+	return tag.RowsAffected(), err
 }
 
 // ConfirmEdge clears the stale flag and refreshes last_confirmed_at.
-func ConfirmEdge(ctx context.Context, db DBTX, edgeID string) error {
-	_, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = false, last_confirmed_at = now() WHERE id = $1`, edgeID)
-	return err
+func ConfirmEdge(ctx context.Context, db DBTX, edgeID string) (int64, error) {
+	tag, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = false, last_confirmed_at = now() WHERE id = $1`, edgeID)
+	return tag.RowsAffected(), err
 }
 
 // FlagStaleBySource marks current edges "possibly stale, verify" when their

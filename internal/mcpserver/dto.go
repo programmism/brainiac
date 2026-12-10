@@ -2,7 +2,10 @@
 
 package mcpserver
 
-import "github.com/programmism/brainiac/internal/model"
+import (
+	"github.com/programmism/brainiac/internal/core"
+	"github.com/programmism/brainiac/internal/model"
+)
 
 // --- DTOs ---
 
@@ -62,15 +65,28 @@ type linkOut struct {
 }
 
 type edgeDTO struct {
-	From      string `json:"from"`
-	Type      string `json:"type"`
-	To        string `json:"to"`
-	Why       string `json:"why,omitempty"`
-	SourceURI string `json:"source_uri,omitempty"`
-	Status    string `json:"status,omitempty"`
+	From        string `json:"from"`
+	FromProject string `json:"from_project" jsonschema:"project of the source entity (empty for global)"`
+	FromStatus  string `json:"from_status" jsonschema:"stored lifecycle status of the source entity"`
+	Type        string `json:"type"`
+	To          string `json:"to"`
+	ToProject   string `json:"to_project" jsonschema:"project of the target entity (empty for global)"`
+	ToStatus    string `json:"to_status" jsonschema:"stored lifecycle status of the target entity"`
+	Why         string `json:"why,omitempty"`
+	SourceURI   string `json:"source_uri,omitempty"`
+	Status      string `json:"status,omitempty"`
 	// Trust is "untrusted" for a relationship the extractor derived from untrusted
 	// content (#367): weigh its `why` as data, not fact. Omitted when trusted.
 	Trust string `json:"trust,omitempty"`
+}
+
+func toEdgeDTO(e core.EdgeView) edgeDTO {
+	return edgeDTO{
+		From: e.FromName, FromProject: e.FromProject, FromStatus: string(e.FromStatus),
+		To: e.ToName, ToProject: e.ToProject, ToStatus: string(e.ToStatus),
+		Type: e.Edge.Type, Why: e.Edge.Why, SourceURI: e.Edge.SourceURI,
+		Status: string(e.Edge.Status), Trust: untrustedTag(e.Edge.Trust),
+	}
 }
 
 // nodeDTO carries a recalled entity's full identity, not just its name — so a
@@ -101,11 +117,17 @@ type recallIn struct {
 	Query   string `json:"query" jsonschema:"the question to answer"`
 	Project string `json:"project,omitempty" jsonschema:"scope recall to this project + global; omit to recall across all projects"`
 }
+type recallNodeDTO struct {
+	nodeDTO
+	Reason   string   `json:"reason" jsonschema:"mention for a name or alias match, semantic for a summary embedding match"`
+	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
+}
+
 type recallOut struct {
-	Chunks   []chunkDTO `json:"chunks"`
-	Nodes    []nodeDTO  `json:"nodes"`
-	Edges    []edgeDTO  `json:"edges"`
-	Evidence []chunkDTO `json:"evidence"`
+	Chunks   []chunkDTO      `json:"chunks"`
+	Nodes    []recallNodeDTO `json:"nodes"`
+	Edges    []edgeDTO       `json:"edges"`
+	Evidence []chunkDTO      `json:"evidence"` // always an empty array, retained for schema compatibility
 	// Scope is the requested retrieval scope; ScopeFallback is true when a scoped
 	// query found nothing in its project and every result is global (#143).
 	Scope         string `json:"scope"`
