@@ -26,6 +26,11 @@ func (c *Core) Reembed(ctx context.Context) (int, error) {
 	}
 	batcher, canBatch := c.embedder.(plugins.BatchEmbedder)
 	updated := 0
+	defer func() {
+		if updated > 0 {
+			c.audit(ctx, "reembed", "", "")
+		}
+	}()
 	for start := 0; start < len(chunks); start += reembedBatch {
 		end := start + reembedBatch
 		if end > len(chunks) {
@@ -66,7 +71,11 @@ func (c *Core) SetChunkTier(ctx context.Context, chunkID string, tier model.Tier
 	if tier != model.TierHot && tier != model.TierCold {
 		return fmt.Errorf("invalid tier %q", tier)
 	}
-	return store.SetChunkTier(ctx, c.pool, chunkID, tier)
+	updated, err := store.SetChunkTier(ctx, c.pool, chunkID, tier)
+	if err == nil && updated > 0 {
+		c.audit(ctx, "set_chunk_tier", chunkID, "")
+	}
+	return err
 }
 
 // SweepColdTier demotes every hot chunk older than maxHotAge to the cold archive

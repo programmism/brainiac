@@ -13,8 +13,9 @@ pointing it at real data or a network.
 
 - **MCP** is stdio-only — never network-exposed. It runs as one process bound to a
   principal by its **secret token** (`BRAINIAC_PRINCIPAL_TOKEN`), not a name (#266).
-- **Every write is audited** (`audit_log`; `brainiac audit`) with the acting
-  principal, operation, target, and namespace (#267).
+- **Memory operations are audited** (`audit_log`, `brainiac audit`) with the acting
+  principal, operation, schema version, and target and namespace where available.
+  See [audit coverage](spec/data-and-operations.md#audit-coverage).
 
 ## The threats it treats
 

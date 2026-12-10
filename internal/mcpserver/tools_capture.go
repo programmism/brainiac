@@ -59,27 +59,14 @@ func linkTool(c *core.Core) mcp.ToolHandlerFor[linkIn, linkOut] {
 	}
 }
 
-// captureIn is the one-shot decision-capture macro (#281): both entities + the
-// rationale in a single call, so the everyday "record this" path doesn't require
-// learning remember + link separately.
 func captureTool(c *core.Core) mcp.ToolHandlerFor[captureIn, captureOut] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in captureIn) (*mcp.CallToolResult, captureOut, error) {
-		disc := core.Discriminators(in.Project, nil)
-		// Optional summaries so entities aren't bare; Link creates them anyway, but a
-		// summary makes them semantically searchable.
-		if in.SubjectSummary != "" {
-			if _, err := c.Remember(ctx, core.RememberInput{CanonicalName: in.Subject, Summary: in.SubjectSummary, Discriminators: disc}); err != nil {
-				return nil, captureOut{}, err
-			}
-		}
-		if in.ObjectSummary != "" {
-			if _, err := c.Remember(ctx, core.RememberInput{CanonicalName: in.Object, Summary: in.ObjectSummary, Discriminators: disc}); err != nil {
-				return nil, captureOut{}, err
-			}
-		}
-		edge, err := c.Link(ctx, core.LinkInput{
-			From: in.Subject, Type: in.Relation, To: in.Object, Why: in.Why,
-			SourceURI: in.SourceURI, Author: in.Author, Discriminators: disc,
+		edge, err := c.Capture(ctx, core.CaptureInput{
+			LinkInput: core.LinkInput{
+				From: in.Subject, Type: in.Relation, To: in.Object, Why: in.Why,
+				SourceURI: in.SourceURI, Author: in.Author, Discriminators: core.Discriminators(in.Project, nil),
+			},
+			FromSummary: in.SubjectSummary, ToSummary: in.ObjectSummary,
 		})
 		if err != nil {
 			return nil, captureOut{}, err

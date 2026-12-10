@@ -64,9 +64,9 @@ func UpdateChunkScope(ctx context.Context, db DBTX, id string, disc map[string]s
 }
 
 // SetChunkTier moves a chunk between the hot index and the cold archive.
-func SetChunkTier(ctx context.Context, db DBTX, id string, tier model.Tier) error {
-	_, err := db.Exec(ctx, `UPDATE chunks SET tier = $2 WHERE id = $1`, id, string(tier))
-	return err
+func SetChunkTier(ctx context.Context, db DBTX, id string, tier model.Tier) (int64, error) {
+	tag, err := db.Exec(ctx, `UPDATE chunks SET tier = $2 WHERE id = $1`, id, string(tier))
+	return tag.RowsAffected(), err
 }
 
 // DemoteStaleHotChunks archives every hot chunk created before olderThan to the

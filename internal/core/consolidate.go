@@ -73,6 +73,7 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 		if _, err := store.FlagStaleBySource(ctx, c.pool); err != nil {
 			return nil, fmt.Errorf("flag stale by source: %w", err)
 		}
+		c.audit(ctx, "consolidate", "refresh", "")
 	}
 	merges, err := store.ProposeNodeMerges(ctx, c.pool)
 	if err != nil {
@@ -180,6 +181,9 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 		}
 	}
 
+	if !refresh {
+		c.audit(ctx, "consolidate", "report", "")
+	}
 	return &ConsolidationReport{
 		MergeGroups: merges, Splits: splits, Conflicts: conflicts, Stale: stale,
 		Rollups: rollups, Aging: aging, Orphans: orphans, EndpointNames: names,

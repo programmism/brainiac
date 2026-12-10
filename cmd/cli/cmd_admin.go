@@ -147,7 +147,7 @@ func auditCmd() *cobra.Command {
 	var limit int
 	cmd := &cobra.Command{
 		Use:   "audit",
-		Short: "Show the recent write audit log (who wrote what, when)",
+		Short: "Show recent audit entries (who did what, when)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			cfg, pool, err := connect(ctx)
@@ -169,8 +169,8 @@ func auditCmd() *cobra.Command {
 				if ns == "" {
 					ns = "global"
 				}
-				fmt.Fprintf(out, "%s  %-16s  %-18s  %s  [%s]\n",
-					e.At.UTC().Format(time.RFC3339), e.Principal, e.Operation, e.Target, ns)
+				fmt.Fprintf(out, "%s  %-16s  %-18s  %s  [%s]  schema_version=%d\n",
+					e.At.UTC().Format(time.RFC3339), e.Principal, e.Operation, e.Target, ns, e.SchemaVersion)
 			}
 			return nil
 		},

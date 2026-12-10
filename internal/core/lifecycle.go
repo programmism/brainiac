@@ -10,12 +10,20 @@ import (
 
 // FlagStale marks an edge as possibly stale, for later human review (§11.3).
 func (c *Core) FlagStale(ctx context.Context, edgeID string) error {
-	return store.FlagStale(ctx, c.pool, edgeID)
+	updated, err := store.FlagStale(ctx, c.pool, edgeID)
+	if err == nil && updated > 0 {
+		c.audit(ctx, "flag_stale", edgeID, "")
+	}
+	return err
 }
 
 // Confirm clears an edge's stale flag and refreshes its last_confirmed_at.
 func (c *Core) Confirm(ctx context.Context, edgeID string) error {
-	return store.ConfirmEdge(ctx, c.pool, edgeID)
+	updated, err := store.ConfirmEdge(ctx, c.pool, edgeID)
+	if err == nil && updated > 0 {
+		c.audit(ctx, "confirm", edgeID, "")
+	}
+	return err
 }
 
 // RetireEdge marks an edge historical — the edge-level mirror of supersession,
@@ -32,6 +40,7 @@ func (c *Core) RetireEdge(ctx context.Context, edgeID string) error {
 	if n == 0 {
 		return fmt.Errorf("edge %q not found", edgeID)
 	}
+	c.audit(ctx, "retire_edge", edgeID, "")
 	return nil
 }
 

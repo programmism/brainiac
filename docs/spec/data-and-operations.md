@@ -99,5 +99,29 @@ ORDER BY project, succeeded, distance_bucket;
 ```
 
 **Capture flow (default, chat-driven):** human investigates → tells Claude to save it → Claude calls
-`remember`/`link` → core upserts node(s) + edge (with `why`, provenance, author) in one transaction. No
-pipeline LLM; the "extraction" is the chat itself.
+`capture` (or `remember`/`link` separately). Capture records optional endpoint summaries, then uses
+`link` to upsert endpoints and add the edge (with `why`, provenance, author) in one transaction.
+
+### Audit coverage
+
+| Verb | Coverage before schema v2 | Recorded operations |
+|---|---|---|
+| `remember`, `link`, `rollup`, `supersede`, `disambiguate`, `merge`, `split` | Direct entries | Same operation names |
+| `capture` | Component writes only | `capture` with the edge ID, plus the component entries |
+| `consolidate` | None | `consolidate`, with target `report` or `refresh` |
+| `edge_status` | None | `confirm`, `flag_stale`, `retire_edge` with the edge ID |
+| `review_proposal` | None | `approve_node`, `reject_node`, `approve_edge`, `reject_edge` with the proposal ID |
+| `add_document`, `ingest` | None | `add_document` with the source URI, `ingest` for a non-dry-run connector import |
+| `search`, `recall`, `get_node`, `proposals`, `health`, `system_status`, `graph`, `logs` | None | MCP tool name for successful reads, without arguments or results |
+| Namespace import, delete and handoff, node/source erasure, retention and cold-tier sweeps | Direct entries | Existing operation names |
+| Source deletion sync and change application, extraction batch submit and poll, re-embedding and manual tier changes | None | `sync_deletions`, `apply_changes`, `submit_extraction_batch`, `poll_extraction_batches`, `reembed`, `set_chunk_tier` |
+
+Audit entries are append-only and best-effort. The acting principal is the token's principal name,
+or `operator` in Layer 1. Targets and namespaces are optional. Edge and proposal status calls
+record an entry when an existing target is updated. The refresh entry is written after the stale
+flags update, even if building the rest of the report then fails. HTTP access logs cover ordinary
+REST reads, including health polling.
+
+Each persisted and displayed row has a `schema_version`. Version 1 identifies legacy entries
+and is the database default for old writers during rolling upgrades. The current writer explicitly
+sets version 2. Compare coverage and fields using the row's version.

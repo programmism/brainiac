@@ -74,6 +74,7 @@ func (c *Core) SubmitExtractionBatch(ctx context.Context, items []BatchWorkItem)
 	if err != nil {
 		return "", err
 	}
+	c.audit(ctx, "submit_extraction_batch", jobID, "")
 	return jobID, nil
 }
 
@@ -102,6 +103,7 @@ func (c *Core) PollExtractionBatches(ctx context.Context) (applied, expired int,
 				if ferr := c.abandonBatch(ctx, job); ferr != nil {
 					return applied, expired, ferr
 				}
+				c.audit(ctx, "poll_extraction_batches", job.ID, "")
 				expired++
 			}
 			continue
@@ -124,6 +126,7 @@ func (c *Core) PollExtractionBatches(ctx context.Context) (applied, expired int,
 		if err := store.SetExtractionBatchStatus(ctx, c.pool, job.ID, store.BatchApplied); err != nil {
 			return applied, expired, err
 		}
+		c.audit(ctx, "poll_extraction_batches", job.ID, "")
 		applied++
 	}
 	// Cross-document entity resolution (#431): now that the batch's whole document

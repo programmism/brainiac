@@ -161,6 +161,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Security & isolation
 
+- `2026-12-10` [Version audit rows and cover all MCP verbs](security-2.md#2026-12-10--version-audit-rows-and-cover-all-mcp-verbs)
 - `2026-07-18` [Encryption key rotation (#403 part 2, security P2)](security-1.md#2026-07-18--encryption-key-rotation-403-part-2-security-p2)
 - `2026-07-18` [Encrypt node summary + rollup at rest (#403 part 1, security P2)](security-1.md#2026-07-18--encrypt-node-summary--rollup-at-rest-403-part-1-security-p2)
 - `2026-07-18` [Encrypt edge rationale (`why`) at rest (#399, security P2)](security-1.md#2026-07-18--encrypt-edge-rationale-why-at-rest-399-security-p2)
