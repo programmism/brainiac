@@ -165,12 +165,12 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "consolidate",
-		Description: "Run the librarian pass and report what needs curating: duplicate entities to merge, conflicting relationships, stale and aging edges, orphans, entities worth splitting or rolling up. Proposals only — apply them with merge, split, edge_status, rollup or supersede.",
+		Description: "Run the librarian pass. Review same-scope merge candidates, conflicts, stale and aging edges, orphans, splits and rollups. Cross-scope duplicates are informational only. Apply reviewed proposals with merge, split, edge_status, rollup or supersede.",
 	}, consolidateTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "merge",
-		Description: "Fold a duplicate entity into the one to keep: its relationships and aliases move over. Use after consolidate (or remember) reports duplicate candidates, and only when they are genuinely the same thing — if they are two things sharing a name, disambiguate or split instead.",
+		Description: "Fold a duplicate entity into the one to keep: its relationships and aliases move over. Use after consolidate lists a merge group or remember reports a duplicate candidate, and only when the nodes represent the same entity. Use disambiguate or split for distinct entities sharing a name.",
 	}, mergeTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{

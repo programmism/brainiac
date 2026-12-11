@@ -35,11 +35,13 @@ type SplitCandidate struct {
 // ConsolidationReport is the librarian pass output — all human-reviewable, none
 // applied automatically (§11).
 type ConsolidationReport struct {
-	MergeGroups [][]model.Node          `json:"merge_groups"`
-	Splits      []SplitCandidate        `json:"splits"`
-	Conflicts   []Conflict              `json:"conflicts"`
-	Stale       []model.Edge            `json:"stale"`
-	Rollups     []store.RollupCandidate `json:"rollups"`
+	*ConsolidationPage
+	MergeGroups          [][]model.Node          `json:"merge_groups"`
+	Splits               []SplitCandidate        `json:"splits"`
+	Conflicts            []Conflict              `json:"conflicts"`
+	Stale                []model.Edge            `json:"stale"`
+	Rollups              []store.RollupCandidate `json:"rollups"`
+	CrossScopeDuplicates []CrossScopeDuplicate   `json:"cross_scope_duplicates,omitempty"`
 	// Aging edges: current, unflagged edges not confirmed within EdgeStaleAge — the
 	// time-based staleness sweep that catches chat/vanished-source edges the
 	// source-change path never ages out (#263). Orphans: current nodes with no
@@ -66,6 +68,10 @@ const EdgeStaleAge = 180 * 24 * time.Hour
 // passes false and only the operator path (CLI / scheduled pass) refreshes; the
 // report itself never mutates the graph (#262).
 func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationReport, error) {
+	return c.consolidate(ctx, refresh, nil)
+}
+
+func (c *Core) consolidate(ctx context.Context, refresh bool, page *ConsolidationPage) (*ConsolidationReport, error) {
 	if refresh {
 		// Auto-flag edges whose source changed since we last recorded/confirmed
 		// them (§8.3, #147) so they surface in the Stale list alongside manual
@@ -79,24 +85,14 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 	if err != nil {
 		return nil, fmt.Errorf("propose merges: %w", err)
 	}
-	// Semantic near-duplicates the exact-name pass misses ("Postgres" vs
-	// "PostgreSQL", typos): pairs within the dedup threshold by summary embedding
-	// (#260). Skip a pair already covered by a name group.
-	grouped := make(map[string]bool)
-	for _, g := range merges {
-		for _, n := range g {
-			grouped[n.ID] = true
-		}
-	}
 	semantic, err := store.ProposeSemanticMergeCandidates(ctx, c.pool, SemanticDupThreshold)
 	if err != nil {
 		return nil, fmt.Errorf("propose semantic merges: %w", err)
 	}
-	for _, p := range semantic {
-		if grouped[p[0].ID] && grouped[p[1].ID] {
-			continue
-		}
-		merges = append(merges, []model.Node{p[0], p[1]})
+	merges = rankMergeGroups(merges, semantic)
+	crossScope, err := c.crossScopeDuplicates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("find cross-scope duplicates: %w", err)
 	}
 	conflictRows, err := store.FindConflicts(ctx, c.pool)
 	if err != nil {
@@ -121,6 +117,27 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 	splitIDs, err := store.ProposeNodeSplits(ctx, c.pool)
 	if err != nil {
 		return nil, fmt.Errorf("propose splits: %w", err)
+	}
+	rankConflictsAndSplits(conflictRows, splitIDs)
+	rankStaleEdges(stale)
+	rankStaleEdges(aging)
+	rankOrphans(orphans)
+	rankRollups(rollups)
+
+	if page != nil {
+		page.setCounts(map[string]int{
+			"cross_scope_duplicates": len(crossScope),
+			"merge_groups":           len(merges), "splits": len(splitIDs), "conflicts": len(conflictRows),
+			"stale": len(stale), "aging": len(aging), "orphans": len(orphans), "rollups": len(rollups),
+		})
+		merges = pageItems(page, merges)
+		crossScope = pageItems(page, crossScope)
+		splitIDs = pageItems(page, splitIDs)
+		conflictRows = pageItems(page, conflictRows)
+		stale = pageItems(page, stale)
+		aging = pageItems(page, aging)
+		orphans = pageItems(page, orphans)
+		rollups = pageItems(page, rollups)
 	}
 
 	names := make(map[string]string)
@@ -185,8 +202,10 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 		c.audit(ctx, "consolidate", "report", "")
 	}
 	return &ConsolidationReport{
-		MergeGroups: merges, Splits: splits, Conflicts: conflicts, Stale: stale,
-		Rollups: rollups, Aging: aging, Orphans: orphans, EndpointNames: names,
+		ConsolidationPage: page,
+		MergeGroups:       merges, Splits: splits, Conflicts: conflicts, Stale: stale,
+		CrossScopeDuplicates: crossScope,
+		Rollups:              rollups, Aging: aging, Orphans: orphans, EndpointNames: names,
 	}, nil
 }
 
@@ -201,39 +220,4 @@ func (c *Core) nodeName(ctx context.Context, cache map[string]string, id string)
 	}
 	cache[id] = node.CanonicalName
 	return node.CanonicalName
-}
-
-// ApplyMerge merges the drop node into the keep node: its edges are repointed,
-// its name/aliases folded into keep, and it is marked historical (reversible,
-// alias history kept — §11.1). Atomic.
-func (c *Core) ApplyMerge(ctx context.Context, keepID, dropID string) error {
-	if keepID == "" || dropID == "" {
-		return fmt.Errorf("merge requires both keep and drop ids")
-	}
-	if keepID == dropID {
-		return fmt.Errorf("cannot merge a node into itself")
-	}
-	err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
-		// Both nodes must be in the caller's own namespace (#265).
-		keep, err := c.assertNodeWritable(ctx, db, keepID)
-		if err != nil {
-			return err
-		}
-		drop, err := c.assertNodeWritable(ctx, db, dropID)
-		if err != nil {
-			return err
-		}
-		merged := mergeAliases(keep.Aliases, append([]string{drop.CanonicalName}, drop.Aliases...))
-		if err := store.UpdateNodeAliases(ctx, db, keep.ID, merged); err != nil {
-			return err
-		}
-		if err := store.RepointEdges(ctx, db, drop.ID, keep.ID); err != nil {
-			return err
-		}
-		return store.UpdateNodeStatus(ctx, db, drop.ID, model.StatusHistorical)
-	})
-	if err == nil {
-		c.audit(ctx, "merge", dropID+" into "+keepID, "")
-	}
-	return err
 }

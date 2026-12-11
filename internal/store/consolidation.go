@@ -6,8 +6,48 @@ import (
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// normExpr normalizes a name for dedup: lowercase, strip non-alphanumerics.
-const normExpr = `regexp_replace(lower(canonical_name), '[^a-z0-9]', '', 'g')`
+// Name dedup keeps letters and digits recognized by the database locale.
+const nonAlnumPattern = `'[^[:alnum:]]'`
+const normExpr = `regexp_replace(lower(canonical_name), ` + nonAlnumPattern + `, '', 'g')`
+
+// CrossScopeNode identifies a reported node and its full identity scope.
+type CrossScopeNode struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Scope string `json:"scope"`
+}
+
+// FindCrossScopeDuplicates reports current nodes whose normalized names and
+// non-project discriminators match across at least two projects (including global).
+func FindCrossScopeDuplicates(ctx context.Context, db DBTX) ([][]CrossScopeNode, error) {
+	rows, err := db.Query(ctx, `
+		WITH candidates AS (
+			SELECT id, canonical_name, scope_key, project, created_at,
+			       discriminators - 'project' AS other_axes, `+normExpr+` AS norm
+			FROM nodes WHERE status = 'current'
+		)
+		SELECT jsonb_agg(jsonb_build_object('id', id, 'name', canonical_name, 'scope', scope_key)
+		                 ORDER BY project, created_at, id)
+		FROM candidates
+		WHERE norm <> ''
+		GROUP BY norm, other_axes
+		HAVING count(DISTINCT project) > 1
+		ORDER BY norm, other_axes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var groups [][]CrossScopeNode
+	for rows.Next() {
+		var group []CrossScopeNode
+		if err := rows.Scan(&group); err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
+	}
+	return groups, rows.Err()
+}
 
 // ProposeNodeSplits returns ids of current nodes whose current edges contradict —
 // the same (from, type) points at two or more different targets. That is a signal
@@ -38,22 +78,33 @@ func ProposeNodeSplits(ctx context.Context, db DBTX) ([]string, error) {
 	return ids, rows.Err()
 }
 
+// SemanticMergeCandidate contains a same-scope pair and its cosine distance.
+type SemanticMergeCandidate struct {
+	Nodes    [2]model.Node
+	Distance float64
+}
+
 // ProposeSemanticMergeCandidates returns pairs of current same-scope nodes whose
 // summary embeddings are within maxDist cosine — likely duplicates the exact-name
 // pass misses ("Postgres" vs "PostgreSQL", typos, reworded aliases). Each node's
 // nearest same-scope neighbour is found via the HNSW index (LATERAL), then pairs
-// are de-duplicated (a.id < b.id). This is the semantic half of the librarian's
+// are de-duplicated. This is the semantic half of the librarian's
 // merge detection (#260); the exact-name half is ProposeNodeMerges.
-func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float64) ([][2]model.Node, error) {
+func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float64) ([]SemanticMergeCandidate, error) {
 	rows, err := db.Query(ctx, `
-		SELECT a.id, b.id
+		SELECT a.id, b.id, b.dist
 		FROM nodes a
 		CROSS JOIN LATERAL (
-			SELECT n.id, (a.summary_embedding <=> n.summary_embedding)::float8 AS dist
-			FROM nodes n
-			WHERE n.status = 'current' AND n.summary_embedding IS NOT NULL
-			  AND n.scope_key = a.scope_key AND n.id <> a.id
-			ORDER BY a.summary_embedding <=> n.summary_embedding
+			SELECT nearest.id, nearest.dist
+			FROM (
+				SELECT n.id, a.summary_embedding <=> n.summary_embedding AS dist
+				FROM nodes n
+				WHERE n.status = 'current' AND n.summary_embedding IS NOT NULL
+				  AND n.scope_key = a.scope_key AND n.id <> a.id
+				ORDER BY a.summary_embedding <=> n.summary_embedding
+				FETCH FIRST 1 ROW WITH TIES
+			) nearest
+			ORDER BY nearest.id
 			LIMIT 1
 		) b
 		WHERE a.status = 'current' AND a.summary_embedding IS NOT NULL
@@ -63,30 +114,24 @@ func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float6
 	}
 	defer rows.Close()
 
-	seen := make(map[string]bool)
-	var ids [][2]string
+	distances := make(map[[2]string]float64)
 	need := make(map[string]bool)
 	for rows.Next() {
 		var x, y string
-		if err := rows.Scan(&x, &y); err != nil {
+		var distance float64
+		if err := rows.Scan(&x, &y, &distance); err != nil {
 			return nil, err
 		}
-		lo, hi := x, y
-		if lo > hi {
-			lo, hi = hi, lo
+		if x > y {
+			x, y = y, x
 		}
-		key := lo + "\x00" + hi
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		ids = append(ids, [2]string{lo, hi})
-		need[lo], need[hi] = true, true
+		distances[[2]string{x, y}] = distance
+		need[x], need[y] = true, true
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(ids) == 0 {
+	if len(distances) == 0 {
 		return nil, nil
 	}
 
@@ -98,12 +143,12 @@ func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float6
 	if err != nil {
 		return nil, err
 	}
-	pairs := make([][2]model.Node, 0, len(ids))
-	for _, p := range ids {
+	pairs := make([]SemanticMergeCandidate, 0, len(distances))
+	for p, distance := range distances {
 		a, okA := byID[p[0]]
 		b, okB := byID[p[1]]
 		if okA && okB {
-			pairs = append(pairs, [2]model.Node{a, b})
+			pairs = append(pairs, SemanticMergeCandidate{Nodes: [2]model.Node{a, b}, Distance: distance})
 		}
 	}
 	return pairs, nil
@@ -139,9 +184,10 @@ func ProposeNodeMerges(ctx context.Context, db DBTX) ([][]model.Node, error) {
 		SELECT `+nodeCols+`, scope_key, `+normExpr+` AS norm
 		FROM nodes
 		WHERE status = 'current' AND (scope_key, `+normExpr+`) IN (
-			SELECT scope_key, `+normExpr+` FROM nodes WHERE status = 'current' GROUP BY scope_key, `+normExpr+` HAVING count(*) > 1
+			SELECT scope_key, `+normExpr+` FROM nodes WHERE status = 'current' AND `+normExpr+` <> ''
+			GROUP BY scope_key, `+normExpr+` HAVING count(*) > 1
 		)
-		ORDER BY scope_key, norm, created_at`)
+		ORDER BY scope_key, norm, created_at, id`)
 	if err != nil {
 		return nil, err
 	}

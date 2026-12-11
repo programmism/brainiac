@@ -53,6 +53,7 @@ func (c *Core) Split(ctx context.Context, nodeID, axis string, routes map[string
 	}
 
 	result := &SplitResult{}
+	var created []model.Node
 	err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		parent, err := c.assertNodeWritable(ctx, db, nodeID)
 		if err != nil {
@@ -80,6 +81,7 @@ func (c *Core) Split(ctx context.Context, nodeID, axis string, routes map[string
 				return fmt.Errorf("create child %q: %w", v, err)
 			}
 			childByValue[v] = child
+			created = append(created, *child)
 		}
 
 		// Route each edge to its child.
@@ -117,6 +119,7 @@ func (c *Core) Split(ctx context.Context, nodeID, axis string, routes map[string
 	if err != nil {
 		return nil, err
 	}
+	c.refreshNodeNames(ctx, created...)
 	c.audit(ctx, "split", nodeID+" by "+axis, "")
 	return result, nil
 }

@@ -96,8 +96,8 @@ inventing a synonym.
 A non-binding **seed vocabulary** to reach for first:
 
 - **Entity types:** `service`, `datastore`, `decision`, `constraint`, `team`, `person`, `document`, `tool`.
-- **Relationship types:** `writes_to`, `reads_from`, `depends_on`, `owns`, `rejected`, `supersedes`,
-  `part_of`, `caused_by`.
+- **Relationship types:** `writes_to`, `reads_from`, `depends_on`, `owns`, `rejected`, `part_of`,
+  `caused_by`. Use `supersede` to record a replacement and retire the old node.
 
 Case and separators are **normalized on write** (#156): `writes-to`, `writesTo`, `Writes To` all fold into
 `writes_to`. That fold is intentionally shallow — it never merges *synonyms*, so `publishes_to` stays

@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -144,6 +145,10 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 	if got := rep.Stale[0]; got.From != "Checkout" || got.To != "PaymentGateway" || got.SourceURI != "doc://checkout" {
 		t.Fatalf("stale edge should name its endpoints and source: %+v", got)
 	}
+	tail := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{"limit": 1, "offset": 1})
+	if tail.ConsolidationPage == nil || tail.Counts["stale"] != 1 || tail.Limit != 1 || tail.Offset != 1 || tail.NextOffset != 0 || len(tail.Stale) != 0 {
+		t.Fatalf("past the stale section: %+v, edges: %v", tail.ConsolidationPage, tail.Stale)
+	}
 	callTool[okOut](ctx, t, cs, "edge_status", map[string]any{"edge_id": edge.EdgeID, "action": "confirm"})
 	if rep := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{}); rep.Counts["stale"] != 0 {
 		t.Fatalf("confirm should clear the stale flag, got %+v", rep.Counts)
@@ -157,13 +162,37 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 		t.Fatal("edge_status should reject an unknown action")
 	}
 
-	// Merge folds a duplicate into the kept entity.
-	dup := callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": "Payment Gateway"})
-	keep := callTool[getNodeOut](ctx, t, cs, "get_node", map[string]any{"name": "PaymentGateway"})
-	callTool[okOut](ctx, t, cs, "merge", map[string]any{"keep_id": keep.Node.ID, "drop_id": dup.NodeID})
+	// Unrelated Cyrillic names and names with empty keys must not collide.
+	remember := func(name string) rememberOut {
+		return callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": name})
+	}
+	keep := remember("СинийШар")
+	for _, name := range []string{"Зелёный куб", "!!!", "???"} {
+		if got := remember(name); len(got.Duplicates) != 0 {
+			t.Fatalf("remember %q: unexpected duplicates %+v", name, got.Duplicates)
+		}
+	}
+	dup := callTool[struct {
+		NodeID     string `json:"node_id"`
+		Duplicates []struct {
+			NodeID string `json:"node_id"`
+			Reason string `json:"reason"`
+		} `json:"duplicates"`
+	}](ctx, t, cs, "remember", map[string]any{"canonical_name": "СИНИЙ-ШАР"})
+	if len(dup.Duplicates) != 1 || dup.Duplicates[0].NodeID != keep.NodeID || dup.Duplicates[0].Reason != "normalized-name" {
+		t.Fatalf("remember reported %+v, want a normalized-name duplicate with ID %s", dup.Duplicates, keep.NodeID)
+	}
+	groups := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{}).MergeGroups
+	if len(groups) != 1 || len(groups[0]) != 2 ||
+		!slices.ContainsFunc(groups[0], func(n nodeRefDTO) bool { return n.ID == keep.NodeID }) ||
+		!slices.ContainsFunc(groups[0], func(n nodeRefDTO) bool { return n.ID == dup.NodeID }) {
+		t.Fatalf("consolidate groups = %+v, want one group with %s and %s", groups, keep.NodeID, dup.NodeID)
+	}
+	// The warning supplies both IDs needed to merge in one call.
+	callTool[okOut](ctx, t, cs, "merge", map[string]any{"keep_id": dup.Duplicates[0].NodeID, "drop_id": dup.NodeID})
 	after := callTool[healthOut](ctx, t, cs, "health", map[string]any{})
-	if after.Nodes != 2 {
-		t.Fatalf("after merge: %d current node(s), want 2", after.Nodes)
+	if after.Nodes != 6 {
+		t.Fatalf("after merge: %d current node(s), want 6", after.Nodes)
 	}
 
 	// Retire keeps the edge as history rather than deleting it.
@@ -171,5 +200,17 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 	retired := callTool[healthOut](ctx, t, cs, "health", map[string]any{})
 	if retired.Edges != 0 || retired.EdgesHistorical != 1 {
 		t.Fatalf("after retire: %d current / %d historical edge(s)", retired.Edges, retired.EdgesHistorical)
+	}
+
+	for _, name := range []string{"Checkout", "PaymentGateway"} {
+		callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": name, "project": "alpha"})
+	}
+	report := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{"limit": 1})
+	if report.Counts["cross_scope_duplicates"] != 2 || len(report.CrossScopeDuplicates) != 1 || len(report.MergeGroups) != 0 {
+		t.Fatalf("expected one sampled cross-scope group, two total, and no merge proposals: %+v", report)
+	}
+	group := report.CrossScopeDuplicates[0]
+	if group.Reason != "cross-scope" || len(group.Nodes) != 2 || group.Nodes[0].Scope != "" || group.Nodes[1].Scope != "project=alpha" {
+		t.Fatalf("unexpected cross-scope group: %+v", group)
 	}
 }

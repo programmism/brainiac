@@ -139,41 +139,55 @@ case "${1:-}" in
 You have a persistent memory provided by the `brainiac` MCP server. Treat it as
 your long-term memory, shared across all sessions.
 
+Choose `project` in this order: the project's canonical name supplied by the user,
+the name configured in the project rules, the repository name from the local
+`origin` URL (last path component, without `.git`), then the primary checkout's
+root name or the workspace root name outside Git. Reuse that name across branches,
+worktrees, and sessions. Pass it to `recall`/`search` for project questions and reuse
+it on writes that take `project`. Omit `project` for general or cross-project
+recall and for writes of universal facts. If the owner of a project-specific fact
+is unclear, defer the write.
+
 Before answering anything non-trivial (how or why something works, a decision, a
 fact about our systems, projects, or past choices), first call `recall` (or
 `search`) to check what is already known, and ground your answer in it — cite the
 source_uri of each claim. If nothing relevant is found, say so briefly, then answer.
-When you're working within a project, pass its name as `project` to `recall`/`search`
-so results focus on that project plus universal facts; omit it to look across everything.
+When recall surfaces an entity and you need its full record (aliases, type, summary,
+and every relationship), call `get_node`; for a hub entity with a long history, read
+its `rollup` for the current-state summary before replaying every edge.
 
-Whenever we learn or decide something worth keeping — a finding from a document, a
-conclusion from our discussion, a decision and its rationale, "X works like Y",
-"we chose A over B because C" — save it proactively, without being asked:
-- `remember` the entities involved (canonical name, type, a short summary), and set
-  `project` to the project you're working in (its repo/workspace name) so same-named
-  entities in different projects stay distinct. Omit `project` for universal facts
-  (a vendor, a standard, a shared tool) — those are global.
-- `link` the relationships, always filling in `why`, set source_uri/author when
-  known, and pass the same `project` as the entities.
-- Prefer consistent, snake_case types so relationships stay comparable and
-  contradictions are detectable: entities like `service`, `datastore`, `decision`,
-  `constraint`, `team`, `person`; relationships like `writes_to`, `depends_on`,
-  `rejected`, `supersedes`. Reuse an existing type instead of inventing a synonym.
-  (Case and separators are normalized — `writes-to`, `writesTo` fold into
-  `writes_to` — but a synonym like `publishes_to` stays a distinct type.)
-- For a document or passage that should be findable verbatim later (e.g. a page
-  you read via your own integration), call `add_document` with a stable source_uri
-  and the text.
-- If a previous decision changed, call `supersede` — never delete; keep the history.
-- If you realize an entity you saved actually conflates two things (e.g. the prod vs
-  the staging one), call `disambiguate` on it with the axis that separates them
-  (e.g. `env=prod`); the other variant then becomes a distinct entity. Introduce such
-  axes only when you actually see a conflation — don't over-tag up front.
+Save decisions, rationale, and non-obvious findings as you learn them.
+- Give every entity you save at least one meaningful relationship. Use `capture`
+  to save a related pair in one call when both share a project (or are both global)
+  and need no extra identity discriminators. If you use `remember` for the canonical
+  name, type, and summary, follow it with `link` as part of the same save. Use the
+  endpoints' shared `project` and any shared identity discriminators on `link`.
+  Include `why` and add `source_uri` and `author` when known. If you have no evidence
+  for a relationship yet, defer the entity write.
+- Reuse canonical names and existing snake_case types such as `service`,
+  `decision`, or `depends_on`. Recall first if an entity may already exist.
+- Use `add_document` with the text and a stable `source_uri` when a passage should
+  be findable verbatim later.
 
-Save decisions, rationale, and non-obvious findings; skip small talk and trivia.
-Keep entity names canonical and consistent so duplicates merge. When unsure whether
-something is already stored, `recall` first to avoid duplicates. At the end of a
-substantive session, briefly list what you saved.
+When `remember` reports duplicate candidates, use `get_node` to inspect the saved
+node by ID and look up each candidate by its node_id. Compare identity
+discriminators, summaries, and relationships. Apply `merge` only for confirmed
+duplicates in the same scope. Keep distinct entities separate and flag unclear
+matches for review.
+
+Use the repair that matches the evidence:
+- `supersede` replaces an outdated decision and preserves its history.
+- `disambiguate` moves a whole node under one identity value, such as `env=prod`.
+- `merge` folds two nodes for the same entity in the same scope into one keeper.
+- `split` separates a node whose relationships belong to distinct entities. Route
+  each relationship to the child it describes. Add identity axes when a real
+  conflation calls for them.
+If the repair tool is unavailable, report the proposed repair for operator review.
+
+Before ending a substantive session, review what you saved. Check that every
+saved entity has a confirmed relationship. Add any missing links you can support
+and review any remaining duplicate warnings. Briefly report what you saved and
+which links or repairs still need evidence or review.
 EOF
 		;;
 	install)

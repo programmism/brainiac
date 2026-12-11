@@ -53,9 +53,8 @@ func TestRecallComposesVectorAndGraph(t *testing.T) {
 // TestRecallLexicalMentionAdmitsNamedEntity reproduces the precision bug with
 // synthetic data: memory dominated by one domain plus a lone entity whose nickname
 // is an alias. A query that names that entity by alias must surface it and its own
-// edge — not the dominant domain's nodes/edges. Aliases aren't embedded, so with
-// hashEmbedder every node is orthogonal to the query (distance 1 > MaxNodeDistance)
-// and only the lexical path can reach the named entity.
+// edge. The hash embedder makes the full query orthogonal to the stored
+// summary and name texts, so this fixture exercises the lexical path.
 func TestRecallLexicalMentionAdmitsNamedEntity(t *testing.T) {
 	c, pool := newTestCore(t)
 	defer pool.Close()

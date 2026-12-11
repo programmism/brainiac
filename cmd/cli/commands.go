@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -56,7 +59,7 @@ func evalCmd() *cobra.Command {
 	var minRecall float64
 	cmd := &cobra.Command{
 		Use:   "eval",
-		Short: "Run the golden query set and report recall@k",
+		Short: "Evaluate Recall against golden source, graph, and empty-bundle expectations",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			data, err := os.ReadFile(goldenPath) //nolint:gosec // operator-provided path
@@ -77,16 +80,7 @@ func evalCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
-			fmt.Fprintf(out, "recall@%d: %.1f%%  ·  mean source recall: %.1f%%  (%d queries)\n",
-				res.K, res.RecallAtK*100, res.MeanSourceRecall*100, res.Queries)
-			for _, q := range res.PerQuery {
-				mark := "MISS"
-				if q.Hit {
-					mark = "ok  "
-				}
-				fmt.Fprintf(out, "  [%s] %d/%d  %s\n", mark, q.Found, q.Expected, q.Query)
-			}
+			printEvalResult(cmd.OutOrStdout(), res)
 			// --min-recall turns eval into a gate (CI regression guard, #216): a
 			// non-zero exit below the floor fails the job.
 			if minRecall > 0 && res.RecallAtK < minRecall {
@@ -99,6 +93,63 @@ func evalCmd() *cobra.Command {
 	cmd.Flags().IntVar(&k, "k", core.DefaultEvalK, "recall@k cutoff")
 	cmd.Flags().Float64Var(&minRecall, "min-recall", 0, "fail (non-zero exit) if recall@k is below this fraction (0 disables the gate)")
 	return cmd
+}
+
+func printEvalResult(out io.Writer, res *core.EvalResult) {
+	fmt.Fprintf(out, "recall@%d: %.1f%%  ·  mean source recall: %.1f%%  (%d source queries, %d total)\n",
+		res.K, res.RecallAtK*100, res.MeanSourceRecall*100, res.SourceQueries, res.Queries)
+	if res.Nodes.Expected+res.Edges.Expected > 0 {
+		fmt.Fprintf(out, "graph recall: %d/%d nodes  ·  %d/%d edges\n",
+			res.Nodes.Found, res.Nodes.Expected, res.Edges.Found, res.Edges.Expected)
+	}
+	if res.Negatives.Queries > 0 {
+		fmt.Fprintf(out, "empty bundles: %d/%d\n", res.Negatives.Empty, res.Negatives.Queries)
+		for _, group := range slices.Sorted(maps.Keys(res.NegativeGroups)) {
+			n := res.NegativeGroups[group]
+			fmt.Fprintf(out, "  %s: %d/%d\n", group, n.Empty, n.Queries)
+		}
+	}
+	for _, comparison := range res.DistanceComparisons {
+		group := comparison.NegativeGroup
+		if group == "" {
+			group = "ungrouped"
+		}
+		positive, negative := comparison.WeakPositives, comparison.Negatives
+		fmt.Fprintf(out, "nearest %s, weak positives vs %s: %s vs %s",
+			comparison.Lane, group, evalDistanceRange(positive), evalDistanceRange(negative))
+		if comparison.AUC != nil {
+			fmt.Fprintf(out, "  ·  AUC %.3f  ·  separation gap %+.4f", *comparison.AUC, *negative.Min-*positive.Max)
+		}
+		fmt.Fprintln(out)
+	}
+	for _, q := range res.PerQuery {
+		mark := "MISS"
+		if q.Passed() {
+			mark = "ok  "
+		}
+		query := q.Query
+		if q.IdentifierTokens > 0 {
+			query += fmt.Sprintf("  (identifier lookup: %d tokens, %d node candidates)", q.IdentifierTokens, q.IdentifierCandidates)
+		}
+		if q.ExpectedEmpty {
+			fmt.Fprintf(out, "  [%s] expected empty, got %d chunks, %d nodes, %d edges  %s\n",
+				mark, q.ReturnedChunks, q.ReturnedNodes, q.ReturnedEdges, query)
+			continue
+		}
+		if q.Nodes.Expected+q.Edges.Expected > 0 {
+			fmt.Fprintf(out, "  [%s] %d/%d sources, %d/%d nodes, %d/%d edges  %s\n",
+				mark, q.Found, q.Expected, q.Nodes.Found, q.Nodes.Expected, q.Edges.Found, q.Edges.Expected, query)
+		} else {
+			fmt.Fprintf(out, "  [%s] %d/%d  %s\n", mark, q.Found, q.Expected, query)
+		}
+	}
+}
+
+func evalDistanceRange(r core.EvalDistanceRange) string {
+	if r.Measured == 0 {
+		return fmt.Sprintf("0/%d measured", r.Queries)
+	}
+	return fmt.Sprintf("[%.4f, %.4f] (%d/%d measured)", *r.Min, *r.Max, r.Measured, r.Queries)
 }
 
 // --- helpers ---

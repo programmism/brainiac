@@ -62,7 +62,7 @@ Logic lives in `internal/core` **only**. `cmd/*`, `internal/server`, `internal/m
 | `Health` · `SystemMetrics` · `Graph` · `AuditLog` | `health.go` · `sysmetrics.go` · `graph.go` · `audit.go` |
 | `Reembed` · tiering · retention · `Erase*` | `storage.go` · `erase.go` |
 | Namespaces: export / import / delete / handoff | `export.go` · `import.go` · `namespace.go` |
-| Eval (recall@k) | `eval.go` |
+| Eval (source recall@k, graph, empty bundles) | `eval.go` |
 
 ## Guides
 

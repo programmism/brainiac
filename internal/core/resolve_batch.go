@@ -3,19 +3,20 @@ package core
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
 )
 
-// normIdent mirrors the SQL normExpr (store/consolidation.go): lowercase, then drop
-// every non-alphanumeric rune, so "Order Service", "order-service", and
+// normIdent is the Go counterpart to SQL normExpr (store/consolidation.go):
+// lowercase and keep Unicode letters and digits, so "Order Service", "order-service", and
 // "OrderService" collapse to one identity key. Kept in sync with normExpr so the
 // batch resolver and the review-time merge proposer agree on identity.
 func normIdent(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}
@@ -140,6 +141,7 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 	if len(groups) == 0 {
 		return 0, nil
 	}
+	survivors := make([]model.Node, 0, len(groups))
 	err = store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		for rep, drops := range groups {
 			survivor := nodes[rep]
@@ -148,9 +150,11 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 				drop := nodes[m]
 				aliases = mergeAliases(aliases, append([]string{drop.CanonicalName}, drop.Aliases...))
 			}
-			if err := store.UpdateNodeAliases(ctx, db, survivor.ID, aliases); err != nil {
+			if err := store.UpdateNodeAliases(ctx, db, survivor, aliases); err != nil {
 				return err
 			}
+			survivor.Aliases = aliases
+			survivors = append(survivors, survivor)
 			for _, m := range drops {
 				drop := nodes[m]
 				if err := store.RepointProposedEdges(ctx, db, drop.ID, survivor.ID); err != nil {
@@ -167,5 +171,6 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 	if err != nil {
 		return 0, err
 	}
+	c.refreshNodeNames(ctx, survivors...)
 	return merged, nil
 }

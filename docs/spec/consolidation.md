@@ -22,9 +22,18 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 `review: false` writes extracted rows straight to `current` for an operator who trusts their model.
 
 1. **Node dedup / canonicalization** — propose merges by name similarity or `summary_embedding`
-   proximity, **within a single identity scope** (proposals never cross `scope_key`, so same-named entities
-   in different projects are never merged, #118); **human confirms** (auto-merge collapses real entities —
+   proximity, **within a single identity scope** (`scope_key`, #118); **human confirms** (auto-merge collapses real entities —
    always reversible, alias history kept). Without this the graph fragments into disconnected islands.
+   Exact-name dedup lowercases names and keeps letters and digits. PostgreSQL uses its locale's
+   `[:alnum:]` class, so use a locale that recognizes the scripts in your data. Go's batch resolver
+   uses Unicode letters and digits. An empty normalized key is ignored. MCP `remember` returns each
+   duplicate candidate's `node_id` for review and merge.
+   **Cross-scope duplicates** are a separate, report-only finding with reason `cross-scope`. The pass
+   groups current nodes with the same non-empty normalized canonical name and matching non-project
+   discriminators when they span two or more projects, counting global as a project scope. This
+   catches facts saved with and without a project while respecting axes such as `env`. The report
+   is available to unwalled callers in the CLI, MCP, REST and WebUI. It leaves node identity and
+   recall visibility intact and offers no merge action.
 1a. **Split candidates (the mirror of dedup)** — propose **splits** for a node whose current edges contradict
    (same `from`+`type`, different targets): a signal it conflates two entities. The report lists the node with
    its edges; a human routes them with `Split(nodeID, axis, routes)` (CLI `kb split`, `POST /api/split`),
@@ -55,9 +64,26 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 
 The librarian pass is **mandatory, not optional** — skipping node dedup is the top failure mode (§11).
 
-**Running it.** `core.Consolidate()` proposes; it never auto-applies. Surfaces:
-- **CLI:** `kb consolidate` prints the report; `kb merge --keep <id> --drop <id>` applies an approved merge
-  (`Core.ApplyMerge`), `supersede`/`link` handle the rest.
+**Review order.** Within the merge section, normalized-name groups come first, larger groups first,
+followed by semantic pairs from closest to farthest. The oldest member of a normalized-name group is
+the proposed keeper. Conflict pairs from smaller source/type groups come before larger fan-outs, and
+split candidates with more conflicting pairs come first. Flagged and aging edges go oldest check first
+(last confirmed, or created if never confirmed). Orphans with a summary or rollup come before bare
+nodes, newest first within each group. Rollups rank by current edge count, highest first. Stable IDs
+break ties. None of these priorities changes an approval or the age cutoff.
+
+**Running it.** `core.Consolidate()` proposes; it never auto-applies. `core.ConsolidatePage()` applies
+the same zero-based offset and limit to each ranked section. The default limit is 10 when paging, with
+a maximum of 100. `counts` gives the full totals by section and `next_offset` is present while any
+section has items beyond the page. A changed graph can shift the positions between requests.
+
+- **WebUI:** Consolidate shows five items per section, with Previous and Next. The REST API returns a
+  page when `limit` or `offset` is provided and the full ranked report when both are omitted.
+- **MCP:** `consolidate` returns the first page by default. Keep the same `limit` and pass
+  `next_offset` as `offset` to continue. Only pass `refresh: true` when you want to refresh stale flags.
+- **CLI:** `kb consolidate` refreshes stale flags and prints the full report. Use
+  `kb consolidate --limit 10 --offset 10 --refresh=false` to read the next page without refreshing flags.
+  `kb merge --keep <id> --drop <id>` applies an approved merge (`Core.ApplyMerge`).
 - **Schedule:** external cron, e.g. weekly `0 3 * * 0 kb consolidate` (matches `consolidation.schedule` in
   config). A scheduled run surfaces candidates for review; humans approve merges via the CLI or the WebUI
   consolidation queue (#25).

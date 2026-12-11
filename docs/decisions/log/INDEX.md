@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-11` [Keep agent memory writes linked](clients.md#2026-12-11--keep-agent-memory-writes-linked)
 - `2026-12-06` [Content lint for machine- and account-specific values (#463)](clients.md#2026-12-06--content-lint-for-machine--and-account-specific-values-463)
 - `2026-12-05` [Every file under the cap: the allow-list is down to the WebUI bundle (#454)](clients.md#2026-12-05--every-file-under-the-cap-the-allow-list-is-down-to-the-webui-bundle-454)
 - `2026-12-05` [Operator tools on MCP: the WebUI's operator surface for agents (#450)](clients.md#2026-12-05--operator-tools-on-mcp-the-webuis-operator-surface-for-agents-450)
@@ -25,6 +26,9 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-11` [Rank and page the consolidation queue](consolidation.md#2026-12-11--rank-and-page-the-consolidation-queue)
+- `2026-12-11` [Report duplicates across project scopes](consolidation.md#2026-12-11--report-duplicates-across-project-scopes)
+- `2026-12-11` [Keep non-ASCII letters in dedup keys](consolidation.md#2026-12-11--keep-non-ascii-letters-in-dedup-keys)
 - `2026-07-18` [Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,](consolidation.md#2026-07-18--async-batch-extraction-infrastructure-separable-submitpoll--job-ledger-383-part-1)
 - `2026-07-17` [Orphan + age-based staleness sweeps in Consolidate (#263, observability P2)](consolidation.md#2026-07-17--orphan--age-based-staleness-sweeps-in-consolidate-263-observability-p2)
 - `2026-07-15` [Rollups: "current state of X" on hub nodes (#198)](consolidation.md#2026-07-15--rollups-current-state-of-x-on-hub-nodes-198)
@@ -141,6 +145,10 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-11` [Retrieve nodes by identifier and measure distance separation](retrieval-2.md#2026-12-11--retrieve-nodes-by-identifier-and-measure-distance-separation)
+- `2026-12-11` [Rank recall using node name embeddings](retrieval-2.md#2026-12-11--rank-recall-using-node-name-embeddings)
+- `2026-12-11` [Fuse node retrieval by reciprocal rank](retrieval.md#2026-12-11--fuse-node-retrieval-by-reciprocal-rank)
+- `2026-12-11` [Graph and empty-bundle golden evaluation](retrieval.md#2026-12-11--graph-and-empty-bundle-golden-evaluation)
 - `2026-12-10` [Name-derived fallback vectors for new link endpoints](retrieval.md#2026-12-10--name-derived-fallback-vectors-for-new-link-endpoints)
 - `2026-12-10` [Drop the edge-to-chunk lookup from recall](retrieval.md#2026-12-10--drop-the-edge-to-chunk-lookup-from-recall)
 - `2026-12-10` [Cosine cutoff for lexical chunk matches](retrieval.md#2026-12-10--cosine-cutoff-for-lexical-chunk-matches)

@@ -130,9 +130,7 @@ func FindRollupCandidates(ctx context.Context, db DBTX, minEdges int) ([]RollupC
 		FROM nodes n JOIN edges e ON (e.from_id = n.id OR e.to_id = n.id) AND e.status = 'current'
 		WHERE n.status = 'current'
 		GROUP BY n.id, n.canonical_name
-		HAVING count(e.id) >= $1
-		ORDER BY cnt DESC
-		LIMIT 50`, minEdges)
+		HAVING count(e.id) >= $1`, minEdges)
 	if err != nil {
 		return nil, err
 	}

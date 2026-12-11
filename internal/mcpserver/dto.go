@@ -31,6 +31,7 @@ type searchOut struct {
 }
 
 type dupDTO struct {
+	NodeID        string  `json:"node_id"`
 	CanonicalName string  `json:"canonical_name"`
 	Reason        string  `json:"reason"`
 	Distance      float64 `json:"distance,omitempty"`
@@ -52,7 +53,7 @@ type rememberOut struct {
 
 type linkIn struct {
 	From           string            `json:"from" jsonschema:"source entity canonical name"`
-	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized): writes_to, depends_on, rejected, supersedes, ..."`
+	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized): writes_to, depends_on, rejected, ... Use the supersede tool for replacements."`
 	To             string            `json:"to" jsonschema:"target entity canonical name"`
 	Why            string            `json:"why" jsonschema:"the rationale — why it is this way"`
 	SourceURI      string            `json:"source_uri,omitempty" jsonschema:"provenance: file, PR, page, thread"`
@@ -119,7 +120,7 @@ type recallIn struct {
 }
 type recallNodeDTO struct {
 	nodeDTO
-	Reason   string   `json:"reason" jsonschema:"mention for a name or alias match, semantic for a summary embedding match"`
+	Reason   string   `json:"reason" jsonschema:"mention for a whole name or alias match, identifier for an identifier token match, name_semantic for a name embedding match, semantic for a summary embedding match"`
 	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
 }
 
@@ -213,7 +214,7 @@ type supersedeOut struct {
 
 type captureIn struct {
 	Subject        string `json:"subject" jsonschema:"the main entity (created if new)"`
-	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type): writes_to, depends_on, chose, rejected, supersedes, ..."`
+	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type): writes_to, depends_on, chose, rejected, ... Use the supersede tool for replacements."`
 	Object         string `json:"object" jsonschema:"the related entity (created if new)"`
 	Why            string `json:"why" jsonschema:"the rationale — why it is this way (the whole point of the memory)"`
 	SubjectSummary string `json:"subject_summary,omitempty" jsonschema:"optional one-line description of the subject entity"`

@@ -150,6 +150,13 @@ func TestAPIConsolidateAndMerge(t *testing.T) {
 	if len(rep.MergeGroups) != 1 || len(rep.MergeGroups[0]) != 2 {
 		t.Fatalf("merge groups = %+v", rep.MergeGroups)
 	}
+	var page core.ConsolidationReport
+	if code := getJSON(t, srv.URL+"/api/consolidate?limit=1", &page); code != http.StatusOK {
+		t.Fatalf("consolidate page status %d", code)
+	}
+	if page.ConsolidationPage == nil || page.Counts["orphans"] != 2 || page.NextOffset != 1 || len(page.Orphans) != 1 {
+		t.Fatalf("consolidation page: %+v, orphans: %v", page.ConsolidationPage, page.Orphans)
+	}
 
 	body, _ := json.Marshal(map[string]string{"Keep": rep.MergeGroups[0][0].ID, "Drop": rep.MergeGroups[0][1].ID})
 

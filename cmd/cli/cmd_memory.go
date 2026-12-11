@@ -44,7 +44,7 @@ func rememberCmd() *cobra.Command {
 			}
 			fmt.Fprintf(out, "%s %s (id=%s)\n", verb, r.Node.CanonicalName, r.Node.ID)
 			for _, d := range r.Duplicates {
-				fmt.Fprintf(out, "  duplicate? %s (%s", d.Node.CanonicalName, d.Reason)
+				fmt.Fprintf(out, "  duplicate? %s (%s, id=%s", d.Node.CanonicalName, d.Reason, d.Node.ID)
 				if d.Reason == "semantic" {
 					fmt.Fprintf(out, ", dist=%.3f", d.Distance)
 				}

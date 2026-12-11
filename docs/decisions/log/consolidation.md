@@ -2,6 +2,30 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-11 — Rank and page the consolidation queue
+
+The seven review sections have different signals, so each uses its own ranking instead of a score
+shared across unlike candidates. Rank the complete candidate lists before taking a page, with stable
+ID tie-breaks. Return full totals and a continuation offset that works even if some sections finish
+early. Remove the rollup query's fixed cap so the tail can be reviewed. The core owns ranking and
+paging, and the WebUI, MCP and CLI keep their existing review actions.
+
+### 2026-12-11 — Report duplicates across project scopes
+
+Consolidate reports `cross-scope` groups when current nodes share a non-empty normalized name and
+the same discriminators apart from `project`. This surfaces facts saved globally and in a project,
+and the same name saved in separate projects. Each finding carries the nodes' scopes for review.
+Merge proposals retain their single-scope rule from #118. Project identity and recall visibility
+remain independent of these findings. The report section is available to unwalled callers.
+
+### 2026-12-11 — Keep non-ASCII letters in dedup keys
+
+ASCII-only keys collapsed unrelated Cyrillic names to the same empty string. The normalized-name
+checks in `remember` and `consolidate` use PostgreSQL's locale-aware `[:alnum:]` class. Go's batch
+resolver keeps Unicode letters and digits, and both paths skip empty keys. MCP `remember` exposes
+candidate node IDs so a reviewer can pass them to `merge` directly. Use `supersede` for replacements
+so the operation records the relationship and retires the replaced node together.
+
 ### 2026-07-18 — Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,
 
 ingestion P2).** #326's `BatchExtract` *blocks* (submit → internal poll loop → fetch), so it can't back a

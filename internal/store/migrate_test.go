@@ -51,6 +51,7 @@ func TestMigrate(t *testing.T) {
 		"nodes_superseded_at_idx", "edges_superseded_at_idx",
 		"chunks_content_scope_trust_uniq", // #393 dedup key
 		"recall_log_at_idx",
+		"nodes_identifier_tsv_idx",
 	} {
 		var exists bool
 		err := pool.QueryRow(ctx,

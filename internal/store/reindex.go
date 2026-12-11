@@ -17,6 +17,7 @@ type hnswIndex struct {
 var hnswIndexes = []hnswIndex{
 	{"chunks_embedding_hot_idx", "chunks", "embedding", "tier = 'hot'"},
 	{"nodes_summary_embedding_idx", "nodes", "summary_embedding", "status = 'current'"},
+	{"nodes_name_embedding_idx", "nodes", "name_embedding", "status = 'current'"},
 }
 
 // ReindexHNSW rebuilds the vector indexes with the given HNSW build parameters

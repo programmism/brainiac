@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
@@ -56,17 +57,25 @@ func (c *Core) Remember(ctx context.Context, in RememberInput) (*RememberResult,
 	}
 	in.Discriminators = disc
 	scope := model.ScopeKey(in.Discriminators)
-	existing, err := store.GetNodeByCanonicalNameScoped(ctx, c.pool, in.CanonicalName, scope)
-	if err != nil {
-		return nil, fmt.Errorf("lookup node: %w", err)
-	}
-	if existing != nil {
+	for {
+		existing, err := store.GetNodeByCanonicalNameScoped(ctx, c.pool, in.CanonicalName, scope)
+		if err != nil {
+			return nil, fmt.Errorf("lookup node: %w", err)
+		}
+		if existing == nil {
+			break
+		}
 		merged := mergeAliases(existing.Aliases, in.Aliases)
-		if len(merged) != len(existing.Aliases) {
-			if err := store.UpdateNodeAliases(ctx, c.pool, existing.ID, merged); err != nil {
+		if !slices.Equal(merged, existing.Aliases) {
+			err := store.UpdateNodeAliases(ctx, c.pool, *existing, merged)
+			if errors.Is(err, store.ErrNodeAliasesChanged) {
+				continue // re-read and retain aliases added by the other writer
+			}
+			if err != nil {
 				return nil, fmt.Errorf("merge aliases: %w", err)
 			}
 			existing.Aliases = merged
+			c.refreshNodeNames(ctx, *existing)
 		}
 		// Re-remembering with a description backfills/updates the node's summary
 		// text and its derived embedding together — the path by which nodes created
@@ -139,6 +148,7 @@ func (c *Core) Remember(ctx context.Context, in RememberInput) (*RememberResult,
 	// path stayed silent). Best-effort and outside the tx so a slow audit never
 	// holds the write open.
 	if result.Created {
+		c.refreshNodeNames(ctx, *result.Node)
 		c.audit(ctx, "remember", result.Node.CanonicalName, result.Node.Discriminators["project"])
 	}
 	return result, nil

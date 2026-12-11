@@ -1,14 +1,22 @@
 [
   {
     "query": "why does OrderService write to Postgres",
-    "expected_sources": ["repo://orders/README.md"]
+    "expected_sources": ["markdown://orders.md"],
+    "expected_nodes": ["OrderService", "Postgres"],
+    "expected_edges": [{ "from": "OrderService", "type": "writes_to", "to": "Postgres" }]
   },
   {
     "query": "how is the payment retry backoff configured",
-    "expected_sources": ["notion://payments-runbook"]
+    "expected_sources": ["markdown://payments.md"]
   },
   {
-    "query": "why was synchronous sync rejected",
-    "expected_sources": ["notion://arch-decisions", "repo://sync/design.md"]
+    "query": "what keeps an unfinished purchase from vanishing if the process dies",
+    "expected_edges": [{ "from": "OrderService", "type": "writes_to", "to": "Postgres" }],
+    "weak_positive": true
+  },
+  {
+    "query": "where is the outbox polling interval for checkout events configured",
+    "expected_empty": true,
+    "negative_group": "near_domain"
   }
 ]

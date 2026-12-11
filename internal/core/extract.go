@@ -51,6 +51,7 @@ func (c *Core) applyExtraction(ctx context.Context, ext plugins.Extraction, sour
 		edgeTrust = model.TrustUntrusted
 	}
 
+	var createdNodes []model.Node
 	err = store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		ids := make(map[string]string, len(ext.Entities))
 		resolve := func(name, typ string, aliases []string) (string, bool, error) {
@@ -62,6 +63,9 @@ func (c *Core) applyExtraction(ctx context.Context, ext plugins.Extraction, sour
 				return "", false, err
 			}
 			ids[name] = n.ID
+			if created {
+				createdNodes = append(createdNodes, *n)
+			}
 			return n.ID, created, nil
 		}
 
@@ -109,6 +113,7 @@ func (c *Core) applyExtraction(ctx context.Context, ext plugins.Extraction, sour
 	if err != nil {
 		return 0, 0, err
 	}
+	c.refreshNodeNames(ctx, createdNodes...)
 	return nodes, edges, nil
 }
 

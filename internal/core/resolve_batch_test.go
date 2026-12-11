@@ -8,6 +8,20 @@ import (
 	"github.com/programmism/brainiac/internal/plugins"
 )
 
+func TestNormIdent(t *testing.T) {
+	for _, tc := range []struct{ name, want string }{
+		{"Order Service-2", "orderservice2"},
+		{"СИНИЙ_ШАР", "синийшар"},
+		{"Зелёный-Куб", "зелёныйкуб"},
+		{"Café ٣", "café٣"},
+		{"?! ✦", ""},
+	} {
+		if got := normIdent(tc.name); got != tc.want {
+			t.Errorf("normIdent(%q) = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 // TestBatchResolvesCrossDocumentDuplicates drives cross-document entity resolution
 // (#431): two documents in one batch mention the same entity under variant names
 // ("OrderService" with alias "Order Service" in doc A, "Order Service" in doc B).
@@ -54,7 +68,7 @@ func TestBatchResolvesCrossDocumentDuplicates(t *testing.T) {
 	}
 
 	// Exactly one proposed node normalizes to "orderservice" (the merged survivor).
-	const normOrderService = `regexp_replace(lower(canonical_name),'[^a-z0-9]','','g')='orderservice'`
+	const normOrderService = `regexp_replace(lower(canonical_name),'[^[:alnum:]]','','g')='orderservice'`
 	var cnt int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM nodes WHERE status='proposed' AND `+normOrderService).Scan(&cnt); err != nil {
 		t.Fatalf("count survivors: %v", err)
@@ -77,7 +91,7 @@ func TestBatchResolvesCrossDocumentDuplicates(t *testing.T) {
 	// The 'uses' edge now hangs off the surviving order-service node, not a retired one.
 	var fromNorm string
 	if err := pool.QueryRow(ctx, `
-		SELECT regexp_replace(lower(n.canonical_name),'[^a-z0-9]','','g')
+		SELECT regexp_replace(lower(n.canonical_name),'[^[:alnum:]]','','g')
 		FROM edges e JOIN nodes n ON n.id = e.from_id
 		WHERE e.type='uses' AND e.status='proposed'`).Scan(&fromNorm); err != nil {
 		t.Fatalf("load uses edge: %v", err)

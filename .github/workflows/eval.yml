@@ -1,7 +1,7 @@
 name: Eval
 
-# Retrieval-quality regression gate (#216): ingest a small golden corpus with the
-# real embedder and fail if recall@k drops below a floor. Runs weekly and on
+# Retrieval-quality regression gate (#216): seed the synthetic corpus and graph
+# with the real embedder and fail if source recall@k drops below a floor. Runs weekly and on
 # demand rather than on every PR, because it brings up the full stack + Ollama and
 # pulls the embedding model (heavy); model/threshold changes should dispatch it.
 
@@ -34,11 +34,13 @@ jobs:
           docker compose up -d db ollama
           docker compose up ollama-pull   # one-shot: pulls nomic-embed-text, then exits
 
-      - name: Migrate, ingest the golden corpus, and gate on recall@k
+      - name: Seed golden chunks and graph, then evaluate Recall
         run: |
-          go run ./cmd/cli migrate
-          go run ./cmd/cli import --source markdown --path eval/corpus
-          go run ./cmd/cli eval --golden eval/golden.json --k 5 --min-recall 0.6
+          go build -o "$RUNNER_TEMP/brainiac" ./cmd/cli
+          "$RUNNER_TEMP/brainiac" migrate
+          "$RUNNER_TEMP/brainiac" import --source markdown --path eval/corpus
+          bash eval/seed-graph.sh "$RUNNER_TEMP/brainiac"
+          "$RUNNER_TEMP/brainiac" eval --golden eval/golden.json --k 5 --min-recall 0.6
 
       - name: Teardown
         if: always()
