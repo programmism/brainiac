@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/programmism/brainiac/internal/model"
@@ -13,24 +14,121 @@ func TestEvalRecallAtK(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
-	// One chunk whose text is the query; source "doc://a".
+	// Both chunks qualify for the same query. Only one should survive k=1.
 	emb, _ := hashEmbedder{}.Embed(ctx, "orders use kafka")
-	if err := store.InsertChunk(ctx, pool, &model.Chunk{Text: "orders use kafka", Embedding: emb, SourceURI: "doc://a"}); err != nil {
-		t.Fatalf("seed: %v", err)
+	for _, chunk := range []model.Chunk{
+		{Text: "orders use kafka", Embedding: emb, SourceURI: "doc://a"},
+		{Text: "fulfillment receives purchase events", Embedding: emb, SourceURI: "doc://b"},
+	} {
+		if err := store.InsertChunk(ctx, pool, &chunk); err != nil {
+			t.Fatalf("seed chunk: %v", err)
+		}
+	}
+	edge := GoldenEdge{From: "OrderService", Type: "publishes_to", To: "Kafka"}
+	if _, err := c.Link(ctx, LinkInput{From: edge.From, Type: edge.Type, To: edge.To}); err != nil {
+		t.Fatalf("seed edge: %v", err)
 	}
 
 	golden := []GoldenQuery{
-		{Query: "orders use kafka", ExpectedSources: []string{"doc://a"}},       // hit
-		{Query: "orders use kafka", ExpectedSources: []string{"doc://missing"}}, // miss
+		{Query: "orders use kafka", ExpectedSources: []string{"doc://a", "doc://b"}}, // partial hit at k=1
+		{Query: "orders use kafka", ExpectedSources: []string{"doc://missing"}},      // miss
+		{Query: "Why does OrderService publish to Kafka?", ExpectedNodes: []string{"OrderService", "Kafka"}, ExpectedEdges: []GoldenEdge{edge}},
+		{Query: "When should tulip bulbs be planted?", ExpectedEmpty: true, NegativeGroup: "off_topic"},
+		{Query: "Where is the Kafka partition key configured?", ExpectedEmpty: true, NegativeGroup: "near_domain"},
 	}
-	res, err := c.Eval(ctx, golden, 8)
+	res, err := c.Eval(ctx, golden, 1)
 	if err != nil {
 		t.Fatalf("eval: %v", err)
 	}
-	if res.RecallAtK != 0.5 {
-		t.Errorf("recall@8 = %.2f, want 0.5", res.RecallAtK)
+	if res.SourceQueries != 2 || res.RecallAtK != 0.5 || res.MeanSourceRecall != 0.25 {
+		t.Errorf("source metrics = %d queries, recall@1 %.2f, mean %.2f, want 2 queries, 0.5, 0.25",
+			res.SourceQueries, res.RecallAtK, res.MeanSourceRecall)
 	}
 	if !res.PerQuery[0].Hit || res.PerQuery[1].Hit {
 		t.Errorf("per-query hits = %+v", res.PerQuery)
+	}
+	if res.Nodes != (EvalMatches{Found: 2, Expected: 2}) || res.Edges != (EvalMatches{Found: 1, Expected: 1}) {
+		t.Errorf("graph matches = %+v nodes, %+v edges, want 2/2 nodes and 1/1 edges", res.Nodes, res.Edges)
+	}
+	if res.Negatives != (EvalNegatives{Queries: 2, Empty: 1}) ||
+		res.NegativeGroups["off_topic"] != (EvalNegatives{Queries: 1, Empty: 1}) ||
+		res.NegativeGroups["near_domain"] != (EvalNegatives{Queries: 1}) {
+		t.Errorf("negative results = %+v, groups %+v", res.Negatives, res.NegativeGroups)
+	}
+	if q := res.PerQuery[4]; q.ReturnedChunks != 0 || q.ReturnedNodes != 1 || q.ReturnedEdges != 1 {
+		t.Errorf("near-domain leak = %+v, want one node and one edge without chunks", q)
+	}
+}
+
+func TestScoreGoldenQueryMatchesCanonicalNamesAndDirectedEdges(t *testing.T) {
+	bundle := &RecallResult{
+		Nodes: []RecallNode{{Node: model.Node{CanonicalName: "OrderService", Aliases: []string{"Checkout"}}}},
+		Edges: []EdgeView{{FromName: "OrderService", ToName: "Postgres", Edge: model.Edge{Type: "writes_to"}}},
+	}
+	q := scoreGoldenQuery(GoldenQuery{
+		ExpectedNodes: []string{"OrderService", "Checkout", "Postgres"},
+		ExpectedEdges: []GoldenEdge{
+			{From: "OrderService", Type: "writes_to", To: "Postgres"},
+			{From: "Postgres", Type: "writes_to", To: "OrderService"},
+			{From: "OrderService", Type: "reads_from", To: "Postgres"},
+		},
+	}, bundle)
+	if q.Nodes != (EvalMatches{Found: 1, Expected: 3}) || q.Edges != (EvalMatches{Found: 1, Expected: 3}) {
+		t.Errorf("graph matches = %+v nodes, %+v edges, want 1/3 of each", q.Nodes, q.Edges)
+	}
+}
+
+func TestScoreGoldenQueryEmptyChecksEveryLayer(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		bundle RecallResult
+		empty  bool
+	}{
+		{name: "empty", empty: true},
+		{name: "chunks", bundle: RecallResult{Chunks: []model.ChunkHit{{}}}},
+		{name: "nodes", bundle: RecallResult{Nodes: []RecallNode{{}}}},
+		{name: "edges", bundle: RecallResult{Edges: []EdgeView{{}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := scoreGoldenQuery(GoldenQuery{ExpectedEmpty: true}, &tc.bundle)
+			if q.Empty() != tc.empty {
+				t.Errorf("Empty() = %v, want %v", q.Empty(), tc.empty)
+			}
+			if q.Passed() != tc.empty {
+				t.Errorf("Passed() = %v, want %v", q.Passed(), tc.empty)
+			}
+		})
+	}
+}
+
+func TestSummarizeEvalKeepsSourceAndNegativeGroupsIndependent(t *testing.T) {
+	res := summarizeEval([]QueryResult{
+		{Expected: 2, Found: 1, Hit: true, Recall: 0.5},
+		{Expected: 1},
+		{Nodes: EvalMatches{Found: 1, Expected: 2}, Edges: EvalMatches{Found: 1, Expected: 1}},
+		{ExpectedEmpty: true, NegativeGroup: "off_topic"},
+		{ExpectedEmpty: true, NegativeGroup: "near_domain", ReturnedEdges: 1},
+	}, 5)
+	if res.SourceQueries != 2 || res.RecallAtK != 0.5 || res.MeanSourceRecall != 0.25 {
+		t.Errorf("source metrics = %d queries, recall@5 %.2f, mean %.2f, want 2 queries, 0.5, 0.25",
+			res.SourceQueries, res.RecallAtK, res.MeanSourceRecall)
+	}
+	if res.Nodes != (EvalMatches{Found: 1, Expected: 2}) || res.Edges != (EvalMatches{Found: 1, Expected: 1}) {
+		t.Errorf("graph matches = %+v nodes, %+v edges, want 1/2 nodes and 1/1 edges", res.Nodes, res.Edges)
+	}
+	if res.Negatives != (EvalNegatives{Queries: 2, Empty: 1}) ||
+		res.NegativeGroups["off_topic"] != (EvalNegatives{Queries: 1, Empty: 1}) ||
+		res.NegativeGroups["near_domain"] != (EvalNegatives{Queries: 1}) {
+		t.Errorf("negative results = %+v, groups %+v", res.Negatives, res.NegativeGroups)
+	}
+}
+
+func TestEvalRejectsConflictingExpectations(t *testing.T) {
+	c := &Core{}
+	_, err := c.Eval(context.Background(), []GoldenQuery{{
+		Query: "example", ExpectedEmpty: true, ExpectedNodes: []string{"Catalog"},
+	}}, 0)
+	if err == nil || !strings.Contains(err.Error(), "expected_empty conflicts with expected evidence") {
+		t.Fatalf("Eval error = %v, want conflicting expectations error", err)
 	}
 }

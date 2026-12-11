@@ -2,6 +2,15 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-11 — Graph and empty-bundle golden evaluation
+
+Eval uses the Recall retrieval path once per query so it measures the chunks, nodes, and directed
+relationships the client receives. Preserve the source recall gate for queries with expected sources.
+Score graph expectations and empty bundles independently, and report off-topic and near-domain
+negatives separately to expose false positives on plausible questions with missing answers. Seed the
+public graph from the synthetic Markdown corpus and keep goldens derived from private memory outside
+the checkout.
+
 ### 2026-12-10 — Name-derived fallback vectors for new link endpoints
 
 `link` creates missing endpoints with their canonical names as fallback summaries. Embedding the name alone

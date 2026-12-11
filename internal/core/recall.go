@@ -65,12 +65,12 @@ type RecallResult struct {
 func (c *Core) Recall(ctx context.Context, query, project string) (*RecallResult, error) {
 	start := time.Now()
 	query = strings.TrimSpace(query)
-	res, err := c.recall(ctx, query, project)
+	res, err := c.recall(ctx, query, project, DefaultRecallChunks)
 	c.logRecall(ctx, query, project, time.Since(start), res)
 	return res, err
 }
 
-func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult, error) {
+func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int) (*RecallResult, error) {
 	res := &RecallResult{Query: query, Scope: model.ScopeLabel(discFromProject(project))}
 	if query == "" {
 		return res, nil
@@ -86,7 +86,7 @@ func (c *Core) recall(ctx context.Context, query, project string) (*RecallResult
 
 	// 1. Hybrid search over chunks: dense vector + lexical FTS, fused (scoped to
 	//    the lens). Reuses the query embedding computed above (#211, #221).
-	chunks, nearestChunk, err := c.hybridSearch(ctx, emb, query, DefaultRecallChunks, project, false)
+	chunks, nearestChunk, err := c.hybridSearch(ctx, emb, query, chunkLimit, project, false)
 	if err != nil {
 		return nil, err
 	}
