@@ -19,6 +19,7 @@ type GoldenQuery struct {
 	ExpectedEdges   []GoldenEdge `json:"expected_edges,omitempty"`
 	ExpectedEmpty   bool         `json:"expected_empty,omitempty"`
 	NegativeGroup   string       `json:"negative_group,omitempty"`
+	WeakPositive    bool         `json:"weak_positive,omitempty"`
 }
 
 // GoldenEdge identifies a directed edge by canonical endpoint names and type.
@@ -42,18 +43,22 @@ type EvalNegatives struct {
 
 // QueryResult is the per-query outcome. Hit and Recall describe chunk sources.
 type QueryResult struct {
-	Query          string      `json:"query"`
-	Expected       int         `json:"expected"`
-	Found          int         `json:"found"`
-	Hit            bool        `json:"hit"`
-	Recall         float64     `json:"recall"`
-	Nodes          EvalMatches `json:"nodes"`
-	Edges          EvalMatches `json:"edges"`
-	ExpectedEmpty  bool        `json:"expected_empty,omitempty"`
-	NegativeGroup  string      `json:"negative_group,omitempty"`
-	ReturnedChunks int         `json:"returned_chunks"`
-	ReturnedNodes  int         `json:"returned_nodes"`
-	ReturnedEdges  int         `json:"returned_edges"`
+	Query                string        `json:"query"`
+	Expected             int           `json:"expected"`
+	Found                int           `json:"found"`
+	Hit                  bool          `json:"hit"`
+	Recall               float64       `json:"recall"`
+	Nodes                EvalMatches   `json:"nodes"`
+	Edges                EvalMatches   `json:"edges"`
+	ExpectedEmpty        bool          `json:"expected_empty,omitempty"`
+	NegativeGroup        string        `json:"negative_group,omitempty"`
+	ReturnedChunks       int           `json:"returned_chunks"`
+	ReturnedNodes        int           `json:"returned_nodes"`
+	ReturnedEdges        int           `json:"returned_edges"`
+	WeakPositive         bool          `json:"weak_positive,omitempty"`
+	Distances            EvalDistances `json:"nearest_distances"`
+	IdentifierTokens     int           `json:"identifier_tokens"`
+	IdentifierCandidates int           `json:"identifier_candidates"`
 }
 
 // Empty reports whether Recall returned an empty bundle.
@@ -72,16 +77,17 @@ func (q QueryResult) Passed() bool {
 
 // EvalResult aggregates a run (SYSTEM.md §9).
 type EvalResult struct {
-	K                int                      `json:"k"`
-	Queries          int                      `json:"queries"`
-	SourceQueries    int                      `json:"source_queries"`
-	RecallAtK        float64                  `json:"recall_at_k"`        // fraction of source queries with ≥1 expected in top-k
-	MeanSourceRecall float64                  `json:"mean_source_recall"` // mean of per-source-query found/expected
-	Nodes            EvalMatches              `json:"nodes"`
-	Edges            EvalMatches              `json:"edges"`
-	Negatives        EvalNegatives            `json:"negatives"`
-	NegativeGroups   map[string]EvalNegatives `json:"negative_groups,omitempty"`
-	PerQuery         []QueryResult            `json:"per_query"`
+	K                   int                      `json:"k"`
+	Queries             int                      `json:"queries"`
+	SourceQueries       int                      `json:"source_queries"`
+	RecallAtK           float64                  `json:"recall_at_k"`        // fraction of source queries with ≥1 expected in top-k
+	MeanSourceRecall    float64                  `json:"mean_source_recall"` // mean of per-source-query found/expected
+	Nodes               EvalMatches              `json:"nodes"`
+	Edges               EvalMatches              `json:"edges"`
+	Negatives           EvalNegatives            `json:"negatives"`
+	NegativeGroups      map[string]EvalNegatives `json:"negative_groups,omitempty"`
+	PerQuery            []QueryResult            `json:"per_query"`
+	DistanceComparisons []EvalDistanceComparison `json:"distance_comparisons,omitempty"`
 }
 
 // Eval runs the Recall retrieval path across all scopes and uses k as the chunk
@@ -100,6 +106,8 @@ func (c *Core) Eval(ctx context.Context, golden []GoldenQuery, k int) (*EvalResu
 			return nil, fmt.Errorf("golden query %d: expected_empty conflicts with expected evidence", i+1)
 		case g.NegativeGroup != "" && !g.ExpectedEmpty:
 			return nil, fmt.Errorf("golden query %d: negative_group requires expected_empty", i+1)
+		case g.WeakPositive && (g.ExpectedEmpty || len(g.ExpectedSources)+len(g.ExpectedNodes)+len(g.ExpectedEdges) == 0):
+			return nil, fmt.Errorf("golden query %d: weak_positive requires expected evidence", i+1)
 		}
 		bundle, err := c.recall(ctx, query, "", k)
 		if err != nil {
@@ -140,6 +148,7 @@ func summarizeEval(results []QueryResult, k int) *EvalResult {
 		res.RecallAtK = float64(hits) / float64(res.SourceQueries)
 		res.MeanSourceRecall = sumRecall / float64(res.SourceQueries)
 	}
+	res.DistanceComparisons = compareEvalDistances(results)
 	return res
 }
 
@@ -163,6 +172,11 @@ func scoreGoldenQuery(g GoldenQuery, bundle *RecallResult) QueryResult {
 		Edges:         EvalMatches{Found: countEvalMatches(g.ExpectedEdges, edges), Expected: len(g.ExpectedEdges)},
 		ExpectedEmpty: g.ExpectedEmpty, NegativeGroup: g.NegativeGroup,
 		ReturnedChunks: len(bundle.Chunks), ReturnedNodes: len(bundle.Nodes), ReturnedEdges: len(bundle.Edges),
+		WeakPositive: g.WeakPositive,
+		Distances: EvalDistances{
+			Chunk: bundle.bestChunkDistance, NodeName: bundle.bestNameDistance, NodeSummary: bundle.bestSummaryDistance,
+		},
+		IdentifierTokens: bundle.identifierTokens, IdentifierCandidates: bundle.identifierCandidates,
 	}
 	q.Hit = q.Found > 0
 	if q.Expected > 0 {

@@ -32,3 +32,8 @@ link Catalog uses "Read-Through Cache" "Database reads on a miss populate the pr
 remember "Chunk Tiering" "Rarely retrieved chunks move out of the hot vector index and can be promoted on demand."
 remember "Cold Tier" "The cold tier holds infrequently retrieved chunks outside the in-memory vector index."
 link "Chunk Tiering" demotes_to "Cold Tier" "Demotion keeps the in-memory index proportional to the working set." tiering
+
+remember "Receiver calibration Fern-314" "Switch the receiver to its internal reference before recording gain."
+"$cli" remember "Spare antenna ledger" --alias "warehouse record Pine-314 revision" \
+  --summary "The spare antenna is stored in the tall cabinet."
+remember "Receiver inspection Fern-3140" "Inspect the housing seal for cracks before attaching the receiver."

@@ -54,7 +54,8 @@ The [Eval workflow](../../.github/workflows/eval.yml) loads the synthetic Markdo
 curated graph before running Recall. Graph positives include named entities and paraphrases without
 entity names. The public set includes 20 off-topic queries and 30 plausible technical questions whose
 answers are absent from the corpus. Report their empty-bundle rates independently so off-topic results
-cannot mask false positives on nearby questions.
+cannot mask false positives on nearby questions. The set also includes identifier lookups with
+present and absent IDs, and twelve paraphrases as weak positives.
 
 Each entry in the [golden JSON](../../eval/golden.example.json) has a `query` and optional expectations:
 
@@ -66,6 +67,17 @@ Each entry in the [golden JSON](../../eval/golden.example.json) has a `query` an
   stored type. The report counts node and edge matches independently across graph expectations.
 - `expected_empty: true` requires zero chunks, nodes and edges. These queries have no positive
   expectations. An optional `negative_group` labels a subset for separate reporting.
+- `weak_positive: true` marks an answerable query for the distance comparison. It requires positive
+  evidence expectations. Label these queries from the corpus before running the embedder.
+
+For each negative group, Eval compares the closest chunk, name vector and summary vector distances
+against the weak positives before any retrieval cutoffs. The report includes measured ranges, sample
+counts and the fraction of measured positive-negative pairs where the positive is nearer (AUC, with
+half credit for ties). The separation gap is the nearest negative minus the farthest weak positive.
+A positive gap describes separation in that measured sample. A gap of zero or below means a single
+distance cutoff cannot separate all measured cases in the expected direction. Repeat on larger
+corpora with the same labels to see whether separation holds. Identifier queries also report token
+and candidate counts. The comparisons are diagnostic and apply no additional retrieval gate.
 
 Keep goldens derived from private memory outside the checkout, for example under
 `~/.config/brainiac/eval/`, and pass their path with the existing `--golden` option. The checkout also

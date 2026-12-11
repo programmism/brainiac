@@ -20,15 +20,9 @@ const (
 	maxRecallEdges      = 40 // cap the evidence bundle size (#73; tightened so the budget favors the most relevant nodes, traversed first)
 )
 
-// Node-relevance cutoffs for vector node hits (recall precision fix). A hit is
-// admitted only when it is both absolutely close (<= MaxNodeDistance) and close
-// relative to the best hit (<= best + NodeDistanceGap). Grounded in measured
-// nomic-embed cosine distances: a query that names a real entity lands it well
-// under 0.5 with the next, unrelated node above ~0.55, while a fully off-corpus
-// query bottoms out near 0.59 — so a ~0.55 absolute cap plus a 0.10 relative gap
-// isolates the real hit and returns nothing for a foreign query. Deliberately
-// distinct from the chunk cutoff (search.go MaxRelevantDistance=0.75): node
-// summaries are short, so the chunk-tuned leniency would admit noise here.
+// Node-relevance defaults for the vector candidate lists. The absolute limit
+// and gap constrain the number of weak neighbors. The nearest distances for
+// available and absent answers can overlap.
 const (
 	MaxNodeDistance = 0.55
 	NodeDistanceGap = 0.10
@@ -54,9 +48,13 @@ type RecallResult struct {
 	// ScopeFallback is true when a scoped query found nothing in its project and
 	// every returned result is global — i.e. the results don't belong to the
 	// requested project (#143).
-	Scope             string `json:"scope"`
-	ScopeFallback     bool   `json:"scope_fallback"`
-	bestChunkDistance *float64
+	Scope                string `json:"scope"`
+	ScopeFallback        bool   `json:"scope_fallback"`
+	bestChunkDistance    *float64
+	bestNameDistance     *float64
+	bestSummaryDistance  *float64
+	identifierTokens     int
+	identifierCandidates int
 }
 
 // Recall combines chunk search with graph traversal. The client composes the
@@ -93,15 +91,21 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	res.Chunks = chunks
 	res.bestChunkDistance = nearestChunk
 
-	// 2. Rank nodes within the same lens. Exact mentions and the two vector
-	//    searches each supply a ranked list.
+	// 2. Rank nodes from mentions, identifiers, and the two vector searches.
 	mentioned, err := store.FindNodesByMention(ctx, c.pool, query, minMentionLen, scope, wall)
 	if err != nil {
 		return nil, fmt.Errorf("find nodes by mention: %w", err)
 	}
-	mentions := make([]RecallNode, len(mentioned))
-	for i, n := range mentioned {
-		mentions[i] = RecallNode{Node: n, Reason: "mention"}
+	mentions := lexicalRecallNodes(mentioned, "mention")
+	var identifiers []RecallNode
+	if tokens := identifierTokens(query); len(tokens) > 0 {
+		matches, err := store.FindNodesByIdentifier(ctx, c.pool, tokens, maxRecallNodes, scope, wall)
+		if err != nil {
+			return nil, fmt.Errorf("find nodes by identifier: %w", err)
+		}
+		res.identifierTokens = len(tokens)
+		res.identifierCandidates = len(matches)
+		identifiers = lexicalRecallNodes(matches, "identifier")
 	}
 
 	nameHits, err := store.FindSimilarNodeNames(ctx, c.pool, emb, DefaultRecallNodes, scope, wall)
@@ -112,9 +116,11 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	if err != nil {
 		return nil, fmt.Errorf("find nodes: %w", err)
 	}
+	res.bestNameDistance = nearestNodeDistance(nameHits)
+	res.bestSummaryDistance = nearestNodeDistance(nodeHits)
 	names := c.eligibleNodeHits(nameHits, "name_semantic")
 	summaries := c.eligibleNodeHits(nodeHits, "semantic")
-	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, names, summaries)
+	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, identifiers, names, summaries)
 
 	// 3. Traverse edges (incl. supersedes history) for the admitted nodes, in
 	//    priority order. Bound hub-node fan-out (#73) and resolve endpoint metadata
@@ -149,6 +155,24 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		res.ScopeFallback = onlyGlobal(res)
 	}
 	return res, nil
+}
+
+func lexicalRecallNodes(nodes []model.Node, reason string) []RecallNode {
+	hits := make([]RecallNode, len(nodes))
+	for i, n := range nodes {
+		hits[i] = RecallNode{Node: n, Reason: reason}
+	}
+	return hits
+}
+
+func nearestNodeDistance(hits []store.NodeHit) *float64 {
+	if len(hits) > 0 {
+		distance := hits[0].Distance
+		if distance >= 0 && distance <= 2 {
+			return &distance
+		}
+	}
+	return nil
 }
 
 // eligibleNodeHits applies the absolute cutoff and the gap from the best hit

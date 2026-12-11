@@ -2,6 +2,16 @@
 
 Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
 
+### 2026-12-11 — Retrieve nodes by identifier and measure distance separation
+
+Use a generated full-text index of identifier phrases in canonical names and aliases. The prefix
+and number must match together, and ordinary prose skips the identifier lookup. Fuse its matches
+with the existing node ranks using the same scope and lifecycle constraints.
+
+Measure nearest distances before retrieval cutoffs on weak positives and absent answers. Compare
+against near-domain, off-topic, and absent-identifier groups. The identifier gate only covers
+queries with identifier tokens. The existing distance defaults are candidate filters.
+
 ### 2026-12-11 — Rank recall using node name embeddings
 
 Embed stored type, name, and aliases as a second vector search input. Alias terms can carry

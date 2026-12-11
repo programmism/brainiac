@@ -83,21 +83,28 @@ it writes into. Under hard isolation those are withheld, as the HTTP API already
 writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
-**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match and independent
+**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (whole-name and identifier matches and independent
 `name_embedding` and `summary_embedding` neighbor lists, §10) → traverse edges in relevance order. Clients cite the provenance
 returned with chunks and edges. For compatibility, MCP always returns `evidence: []` and REST returns
 `"EvidenceChunks": null`.
 
-Each recalled node includes a `reason` of `mention` (name or alias in the query), `name_semantic`
-(name embedding match), or `semantic` (summary embedding match). Vector results include cosine
+Each recalled node includes a `reason` of `mention` (whole name or alias in the query), `identifier`
+(identifier in a name or alias), `name_semantic` (name embedding match), or `semantic` (summary embedding match). Vector results include cosine
 `distance`, including zero. Each vector list applies the same configured absolute distance cutoff
-and its own relative gap from its nearest hit. All three lists use the same project lens and namespace wall.
+and its own relative gap from its nearest hit. All lists use the same project lens and namespace wall.
 
-Recall fuses the three eligible lists by node ID. Each list contributes
+Recall fuses the eligible lists by node ID. Each list contributes
 `1 / (60 + rank)` per node, with ranks starting at 1. Equal scores keep first encounter order,
-and each node keeps its first result record. Recall reads mentions first, then name vectors, then
+and each node keeps its first result record. Recall reads mentions, identifiers, name vectors, then
 summary vectors. The eight-node cap applies after fusion, and edges are
 traversed in the resulting order.
+
+**Node identifiers.** Tokens such as `Fern-314` have an ASCII letter followed by zero or more ASCII
+letters or digits, a hyphen, and one or more digits, at ASCII word boundaries. Matching is
+case-insensitive. A generated `tsvector` extracts those tokens from canonical names and aliases,
+and a partial GIN index covers current nodes. Each lookup requires the prefix and number together
+as a phrase, and matches any of the query's identifiers. Queries with zero identifier tokens skip
+this lookup. Recall can still return evidence from its other lists.
 
 MCP `recall` and `get_node` return endpoint projects and stored lifecycle statuses alongside each
 edge's names and own status. `from_project` and `to_project` are empty for global entities. A current

@@ -109,23 +109,47 @@ func printEvalResult(out io.Writer, res *core.EvalResult) {
 			fmt.Fprintf(out, "  %s: %d/%d\n", group, n.Empty, n.Queries)
 		}
 	}
+	for _, comparison := range res.DistanceComparisons {
+		group := comparison.NegativeGroup
+		if group == "" {
+			group = "ungrouped"
+		}
+		positive, negative := comparison.WeakPositives, comparison.Negatives
+		fmt.Fprintf(out, "nearest %s, weak positives vs %s: %s vs %s",
+			comparison.Lane, group, evalDistanceRange(positive), evalDistanceRange(negative))
+		if comparison.AUC != nil {
+			fmt.Fprintf(out, "  ·  AUC %.3f  ·  separation gap %+.4f", *comparison.AUC, *negative.Min-*positive.Max)
+		}
+		fmt.Fprintln(out)
+	}
 	for _, q := range res.PerQuery {
 		mark := "MISS"
 		if q.Passed() {
 			mark = "ok  "
 		}
+		query := q.Query
+		if q.IdentifierTokens > 0 {
+			query += fmt.Sprintf("  (identifier lookup: %d tokens, %d node candidates)", q.IdentifierTokens, q.IdentifierCandidates)
+		}
 		if q.ExpectedEmpty {
 			fmt.Fprintf(out, "  [%s] expected empty, got %d chunks, %d nodes, %d edges  %s\n",
-				mark, q.ReturnedChunks, q.ReturnedNodes, q.ReturnedEdges, q.Query)
+				mark, q.ReturnedChunks, q.ReturnedNodes, q.ReturnedEdges, query)
 			continue
 		}
 		if q.Nodes.Expected+q.Edges.Expected > 0 {
 			fmt.Fprintf(out, "  [%s] %d/%d sources, %d/%d nodes, %d/%d edges  %s\n",
-				mark, q.Found, q.Expected, q.Nodes.Found, q.Nodes.Expected, q.Edges.Found, q.Edges.Expected, q.Query)
+				mark, q.Found, q.Expected, q.Nodes.Found, q.Nodes.Expected, q.Edges.Found, q.Edges.Expected, query)
 		} else {
-			fmt.Fprintf(out, "  [%s] %d/%d  %s\n", mark, q.Found, q.Expected, q.Query)
+			fmt.Fprintf(out, "  [%s] %d/%d  %s\n", mark, q.Found, q.Expected, query)
 		}
 	}
+}
+
+func evalDistanceRange(r core.EvalDistanceRange) string {
+	if r.Measured == 0 {
+		return fmt.Sprintf("0/%d measured", r.Queries)
+	}
+	return fmt.Sprintf("[%.4f, %.4f] (%d/%d measured)", *r.Min, *r.Max, r.Measured, r.Queries)
 }
 
 // --- helpers ---

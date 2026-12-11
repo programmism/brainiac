@@ -10,6 +10,11 @@
     "expected_sources": ["markdown://payments.md"]
   },
   {
+    "query": "what keeps an unfinished purchase from vanishing if the process dies",
+    "expected_edges": [{ "from": "OrderService", "type": "writes_to", "to": "Postgres" }],
+    "weak_positive": true
+  },
+  {
     "query": "where is the outbox polling interval for checkout events configured",
     "expected_empty": true,
     "negative_group": "near_domain"
