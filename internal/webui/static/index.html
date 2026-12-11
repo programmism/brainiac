@@ -344,6 +344,11 @@
           return `<div class="card"><div>${names}</div><div class="row" style="margin-top:8px">${btns}</div></div>`;
         }).join('') || '<div class="empty">no merge candidates</div>';
 
+        const crossScope = (r.cross_scope_duplicates || []).map(group => {
+          const names = group.nodes.map(n => `${esc(n.name)} ${scopeBadge(n.scope || 'global')}`);
+          return `<div class="card">${names.join(' ↔ ')}</div>`;
+        }).join('');
+
         const conflicts = (r.conflicts || []).map(c =>
           `<div class="edge"><span class="name">${esc(c.from)}</span> —${esc(c.type)}→ ${esc(c.to_a)} <span class="meta">vs</span> ${esc(c.to_b)}` +
           ` <button onclick="retireEdge('${c.edge_b}')">keep « ${esc(c.to_a)} »</button>` +
@@ -372,6 +377,7 @@
         box.innerHTML =
           writeGate() +
           h('Merge candidates', 'merge') + groups +
+          (crossScope ? '<h3>Cross-scope duplicates (report only)</h3>' + crossScope : '') +
           h('Conflicts', 'conflicts') + `<div class="card">${conflicts}</div>` +
           h('Split candidates', 'splits') + `<div class="card">${splits}</div>` +
           h('Stale edges', 'stale') + `<div class="card">${stale}</div>` +

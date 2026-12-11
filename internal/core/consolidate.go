@@ -35,11 +35,12 @@ type SplitCandidate struct {
 // ConsolidationReport is the librarian pass output — all human-reviewable, none
 // applied automatically (§11).
 type ConsolidationReport struct {
-	MergeGroups [][]model.Node          `json:"merge_groups"`
-	Splits      []SplitCandidate        `json:"splits"`
-	Conflicts   []Conflict              `json:"conflicts"`
-	Stale       []model.Edge            `json:"stale"`
-	Rollups     []store.RollupCandidate `json:"rollups"`
+	MergeGroups          [][]model.Node          `json:"merge_groups"`
+	CrossScopeDuplicates []CrossScopeDuplicate   `json:"cross_scope_duplicates,omitempty"`
+	Splits               []SplitCandidate        `json:"splits"`
+	Conflicts            []Conflict              `json:"conflicts"`
+	Stale                []model.Edge            `json:"stale"`
+	Rollups              []store.RollupCandidate `json:"rollups"`
 	// Aging edges: current, unflagged edges not confirmed within EdgeStaleAge — the
 	// time-based staleness sweep that catches chat/vanished-source edges the
 	// source-change path never ages out (#263). Orphans: current nodes with no
@@ -97,6 +98,10 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 			continue
 		}
 		merges = append(merges, []model.Node{p[0], p[1]})
+	}
+	crossScope, err := c.crossScopeDuplicates(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("find cross-scope duplicates: %w", err)
 	}
 	conflictRows, err := store.FindConflicts(ctx, c.pool)
 	if err != nil {
@@ -185,7 +190,7 @@ func (c *Core) Consolidate(ctx context.Context, refresh bool) (*ConsolidationRep
 		c.audit(ctx, "consolidate", "report", "")
 	}
 	return &ConsolidationReport{
-		MergeGroups: merges, Splits: splits, Conflicts: conflicts, Stale: stale,
+		MergeGroups: merges, CrossScopeDuplicates: crossScope, Splits: splits, Conflicts: conflicts, Stale: stale,
 		Rollups: rollups, Aging: aging, Orphans: orphans, EndpointNames: names,
 	}, nil
 }

@@ -110,9 +110,11 @@ and **visibility** (what surfaces on recall) are separate.
   for universal facts (a vendor, a standard, a shared tool). Recall without a
   `project` spans everything.
 - **Per-project memory (built in):** pass `project` when saving and recalling.
-  - **Distinct identity:** `Config` in project *alpha* and `Config` in *beta* are
-    two separate entities that accrue their own facts — they never merge, and the
-    Consolidate pass won't propose merging them.
+  - **Distinct identity:** `Config` saved globally, in project *alpha*, and in
+    *beta* accrues facts in three separate entities. Consolidate can flag these
+    under `cross-scope` when their normalized names and other identity axes
+    match. The finding is report-only. Merge candidates come from within a single
+    identity scope.
   - **Focused recall:** `recall`/`search` with a `project` return that project **+
     global**, not other projects; omit `project` to look across everything.
 - **Finer axes (when a project alone isn't enough):** identity takes extra

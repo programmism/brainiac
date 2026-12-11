@@ -60,14 +60,15 @@ type splitCandidateDTO struct {
 // consolidateOut carries both the totals and a bounded sample of each section,
 // so one call answers "is there anything to do" without paging the whole graph.
 type consolidateOut struct {
-	Counts      map[string]int       `json:"counts"`
-	MergeGroups [][]nodeRefDTO       `json:"merge_groups,omitempty"`
-	Splits      []splitCandidateDTO  `json:"splits,omitempty"`
-	Conflicts   []conflictDTO        `json:"conflicts,omitempty"`
-	Stale       []edgeRefDTO         `json:"stale,omitempty"`
-	Aging       []edgeRefDTO         `json:"aging,omitempty"`
-	Orphans     []nodeRefDTO         `json:"orphans,omitempty"`
-	Rollups     []rollupCandidateDTO `json:"rollups,omitempty"`
+	Counts               map[string]int             `json:"counts"`
+	MergeGroups          [][]nodeRefDTO             `json:"merge_groups,omitempty"`
+	CrossScopeDuplicates []core.CrossScopeDuplicate `json:"cross_scope_duplicates,omitempty"`
+	Splits               []splitCandidateDTO        `json:"splits,omitempty"`
+	Conflicts            []conflictDTO              `json:"conflicts,omitempty"`
+	Stale                []edgeRefDTO               `json:"stale,omitempty"`
+	Aging                []edgeRefDTO               `json:"aging,omitempty"`
+	Orphans              []nodeRefDTO               `json:"orphans,omitempty"`
+	Rollups              []rollupCandidateDTO       `json:"rollups,omitempty"`
 }
 
 func nodeRef(n model.Node) nodeRefDTO {
@@ -106,7 +107,8 @@ func consolidateTool(c *core.Core) mcp.ToolHandlerFor[consolidateIn, consolidate
 		out := consolidateOut{Counts: map[string]int{
 			"merge_groups": len(r.MergeGroups), "splits": len(r.Splits), "conflicts": len(r.Conflicts),
 			"stale": len(r.Stale), "aging": len(r.Aging), "orphans": len(r.Orphans), "rollups": len(r.Rollups),
-		}}
+			"cross_scope_duplicates": len(r.CrossScopeDuplicates),
+		}, CrossScopeDuplicates: clamp(r.CrossScopeDuplicates, in.Limit)}
 		for _, g := range clamp(r.MergeGroups, in.Limit) {
 			group := make([]nodeRefDTO, 0, len(g))
 			for _, n := range g {
@@ -136,8 +138,8 @@ func consolidateTool(c *core.Core) mcp.ToolHandlerFor[consolidateIn, consolidate
 		for _, rc := range clamp(r.Rollups, in.Limit) {
 			out.Rollups = append(out.Rollups, rollupCandidateDTO{NodeID: rc.NodeID, Name: rc.Name, EdgeCount: rc.EdgeCount})
 		}
-		return text(fmt.Sprintf("%d merge group(s), %d conflict(s), %d stale, %d aging, %d orphan(s), %d split and %d rollup candidate(s)",
-			len(r.MergeGroups), len(r.Conflicts), len(r.Stale), len(r.Aging), len(r.Orphans), len(r.Splits), len(r.Rollups))), out, nil
+		return text(fmt.Sprintf("%d merge group(s), %d cross-scope duplicate group(s), %d conflict(s), %d stale, %d aging, %d orphan(s), %d split and %d rollup candidate(s)",
+			len(r.MergeGroups), len(r.CrossScopeDuplicates), len(r.Conflicts), len(r.Stale), len(r.Aging), len(r.Orphans), len(r.Splits), len(r.Rollups))), out, nil
 	}
 }
 

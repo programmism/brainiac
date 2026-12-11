@@ -197,4 +197,16 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 	if retired.Edges != 0 || retired.EdgesHistorical != 1 {
 		t.Fatalf("after retire: %d current / %d historical edge(s)", retired.Edges, retired.EdgesHistorical)
 	}
+
+	for _, name := range []string{"Checkout", "PaymentGateway"} {
+		callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": name, "project": "alpha"})
+	}
+	report := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{"limit": 1})
+	if report.Counts["cross_scope_duplicates"] != 2 || len(report.CrossScopeDuplicates) != 1 || len(report.MergeGroups) != 0 {
+		t.Fatalf("expected one sampled cross-scope group, two total, and no merge proposals: %+v", report)
+	}
+	group := report.CrossScopeDuplicates[0]
+	if group.Reason != "cross-scope" || len(group.Nodes) != 2 || group.Nodes[0].Scope != "" || group.Nodes[1].Scope != "project=alpha" {
+		t.Fatalf("unexpected cross-scope group: %+v", group)
+	}
 }

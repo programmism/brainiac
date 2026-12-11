@@ -10,6 +10,45 @@ import (
 const nonAlnumPattern = `'[^[:alnum:]]'`
 const normExpr = `regexp_replace(lower(canonical_name), ` + nonAlnumPattern + `, '', 'g')`
 
+// CrossScopeNode identifies a reported node and its full identity scope.
+type CrossScopeNode struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Scope string `json:"scope"`
+}
+
+// FindCrossScopeDuplicates reports current nodes whose normalized names and
+// non-project discriminators match across at least two projects (including global).
+func FindCrossScopeDuplicates(ctx context.Context, db DBTX) ([][]CrossScopeNode, error) {
+	rows, err := db.Query(ctx, `
+		WITH candidates AS (
+			SELECT id, canonical_name, scope_key, project, created_at,
+			       discriminators - 'project' AS other_axes, `+normExpr+` AS norm
+			FROM nodes WHERE status = 'current'
+		)
+		SELECT jsonb_agg(jsonb_build_object('id', id, 'name', canonical_name, 'scope', scope_key)
+		                 ORDER BY project, created_at, id)
+		FROM candidates
+		WHERE norm <> ''
+		GROUP BY norm, other_axes
+		HAVING count(DISTINCT project) > 1
+		ORDER BY norm, other_axes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var groups [][]CrossScopeNode
+	for rows.Next() {
+		var group []CrossScopeNode
+		if err := rows.Scan(&group); err != nil {
+			return nil, err
+		}
+		groups = append(groups, group)
+	}
+	return groups, rows.Err()
+}
+
 // ProposeNodeSplits returns ids of current nodes whose current edges contradict —
 // the same (from, type) points at two or more different targets. That is a signal
 // the node may conflate two entities that should be separated by a discriminator

@@ -34,6 +34,17 @@ func consolidateCmd() *cobra.Command {
 				}
 				fmt.Fprintf(out, "  - %s\n", strings.Join(names, "  ↔  "))
 			}
+			fmt.Fprintf(out, "cross-scope duplicates (%d groups, report only):\n", len(rep.CrossScopeDuplicates))
+			for _, group := range rep.CrossScopeDuplicates {
+				for _, node := range group.Nodes {
+					scope := node.Scope
+					if scope == "" {
+						scope = "global"
+					}
+					fmt.Fprintf(out, "  - %s [%s] (%s)\n", node.Name, scope, node.ID)
+				}
+				fmt.Fprintln(out)
+			}
 			fmt.Fprintf(out, "split candidates (%d — contradictory facts, maybe two entities):\n", len(rep.Splits))
 			for _, s := range rep.Splits {
 				fmt.Fprintf(out, "  - %s (%s)\n", s.Node.CanonicalName, s.Node.ID)

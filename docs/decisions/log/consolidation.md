@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-11 — Report duplicates across project scopes
+
+Consolidate reports `cross-scope` groups when current nodes share a non-empty normalized name and
+the same discriminators apart from `project`. This surfaces facts saved globally and in a project,
+and the same name saved in separate projects. Each finding carries the nodes' scopes for review.
+Merge proposals retain their single-scope rule from #118. Project identity and recall visibility
+remain independent of these findings. The report section is available to unwalled callers.
+
 ### 2026-12-11 — Keep non-ASCII letters in dedup keys
 
 ASCII-only keys collapsed unrelated Cyrillic names to the same empty string. The normalized-name

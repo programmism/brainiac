@@ -26,6 +26,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-11` [Report duplicates across project scopes](consolidation.md#2026-12-11--report-duplicates-across-project-scopes)
 - `2026-12-11` [Keep non-ASCII letters in dedup keys](consolidation.md#2026-12-11--keep-non-ascii-letters-in-dedup-keys)
 - `2026-07-18` [Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,](consolidation.md#2026-07-18--async-batch-extraction-infrastructure-separable-submitpoll--job-ledger-383-part-1)
 - `2026-07-17` [Orphan + age-based staleness sweeps in Consolidate (#263, observability P2)](consolidation.md#2026-07-17--orphan--age-based-staleness-sweeps-in-consolidate-263-observability-p2)
