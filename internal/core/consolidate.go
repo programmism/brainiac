@@ -213,6 +213,7 @@ func (c *Core) ApplyMerge(ctx context.Context, keepID, dropID string) error {
 	if keepID == dropID {
 		return fmt.Errorf("cannot merge a node into itself")
 	}
+	var survivor *model.Node
 	err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		// Both nodes must be in the caller's own namespace (#265).
 		keep, err := c.assertNodeWritable(ctx, db, keepID)
@@ -224,15 +225,18 @@ func (c *Core) ApplyMerge(ctx context.Context, keepID, dropID string) error {
 			return err
 		}
 		merged := mergeAliases(keep.Aliases, append([]string{drop.CanonicalName}, drop.Aliases...))
-		if err := store.UpdateNodeAliases(ctx, db, keep.ID, merged); err != nil {
+		if err := store.UpdateNodeAliases(ctx, db, *keep, merged); err != nil {
 			return err
 		}
+		keep.Aliases = merged
+		survivor = keep
 		if err := store.RepointEdges(ctx, db, drop.ID, keep.ID); err != nil {
 			return err
 		}
 		return store.UpdateNodeStatus(ctx, db, drop.ID, model.StatusHistorical)
 	})
 	if err == nil {
+		c.refreshNodeNames(ctx, *survivor)
 		c.audit(ctx, "merge", dropID+" into "+keepID, "")
 	}
 	return err

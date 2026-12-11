@@ -41,12 +41,12 @@ func InsertNode(ctx context.Context, db DBTX, n *model.Node) error {
 		return err
 	}
 	err = db.QueryRow(ctx, `
-		INSERT INTO nodes (canonical_name, aliases, type, summary, summary_embedding, status, discriminators, scope_key)
-		VALUES ($1, $2, $3, $4, $5::halfvec, $6, $7::jsonb, $8)
+		INSERT INTO nodes (canonical_name, aliases, type, summary, summary_embedding, status, discriminators, scope_key, name_embedding)
+		VALUES ($1, $2, $3, $4, $5::halfvec, $6, $7::jsonb, $8, $9::halfvec)
 		ON CONFLICT (scope_key, canonical_name) WHERE status = 'current' DO NOTHING
 		RETURNING id, created_at`,
 		n.CanonicalName, aliases, nullStr(n.Type), nullStr(storedSummary), encodeVec(n.SummaryEmbedding), string(status),
-		discJSON, model.ScopeKey(n.Discriminators),
+		discJSON, model.ScopeKey(n.Discriminators), encodeVec(n.NameEmbedding),
 	).Scan(&n.ID, &n.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// A concurrent writer already created the current node with this identity;

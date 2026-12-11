@@ -15,13 +15,16 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   global (#119).
   - *Raw text is mandatory:* needed to answer, and to **re-embed on model change without re-reading
     sources** (§7 optimization).
-- **`nodes` (Layer 2)** — `id, canonical_name, aliases[], type, summary text, summary_embedding halfvec(768),
+- **`nodes` (Layer 2)** — `id, canonical_name, aliases[], type, summary text, summary_embedding halfvec(768), name_embedding halfvec(768),
   rollup text, status(current|historical), discriminators jsonb, scope_key text, created_at, last_confirmed_at`.
   `rollup` is a curated "current state of X" synthesis over a hub node's edge history (#198) — descriptive
   prose, not identity, so it never affects dedup.
   `summary` is the human-readable description; `summary_embedding` is derived from it and powers semantic
-  dedup. Unlike the vector, the text is returned to clients so a recalled/looked-up entity can describe and
-  cite itself (#181, Tier 3); pre-Tier-3 nodes stay NULL until re-remembered. **Node identity = `canonical_name` + `discriminators`**
+  dedup. Recall also uses `name_embedding`, derived from `type · canonical name · aliases`. Blank fields
+  and aliases are omitted, and aliases are comma-separated in stored order. A stub with only a name
+  contributes that name as its entire document input. Both vector columns have current-node HNSW indexes.
+  The summary text is returned to clients so a recalled/looked-up entity can describe and cite itself (#181, Tier 3).
+  **Node identity = `canonical_name` + `discriminators`**
   (the identity-bearing axes: `project`, `env`, …; empty = global/shared). `scope_key` is their canonical
   serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
   entities in different projects stay distinct while universal ones accrue globally (#117, §12).
@@ -62,14 +65,16 @@ commands — same functions underneath.
 | `consolidate(options)` | The librarian pass (§8) |
 | `ingest(source, opts)` | connector → select → chunk → embed → store |
 | `reembed` | Rebuild chunk embeddings from stored raw text |
-| `reembed --nodes` | Rebuild node summary embeddings from stored summaries |
+| `reembed --nodes` | Rebuild name and summary embeddings from stored node fields |
 | `health()` | Metrics (§9) |
 
 **Re-embedding** is a CLI maintenance operation. Both modes use the configured document embedder
-and apply its task prefix when enabled. The node mode covers current and historical nodes across all
-scopes and fills missing vectors when a summary exists. A legacy vector with no stored summary cannot
-be rebuilt because the original text was never saved. The sweep skips these rows and preserves their
-existing vectors. See [operations](../operations.md#rebuild-embeddings) for the commands.
+and apply its task prefix when enabled. The node mode rebuilds name vectors across all statuses and
+scopes, including nodes without summaries. The summary pass preserves legacy summary vectors whose
+original text was never stored. New graph writes populate name vectors when the embedder is available.
+Alias changes invalidate the old vector in the metadata write, and a refresh writes its replacement
+only while the input fields still match. Run the node sweep to backfill existing rows and retry missed
+refreshes. See [operations](../operations.md#rebuild-embeddings) for the commands.
 
 **Client surfaces.** Every operation above is reachable from the CLI. MCP carries the memory verbs
 always, and — on a Layer-1 deployment only — the operator set (`health`, `system_status`, `graph`,
@@ -78,18 +83,20 @@ it writes into. Under hard isolation those are withheld, as the HTTP API already
 writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
-**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match + precision-gated
-`summary_embedding` neighbors, §10) → traverse edges in relevance order. Clients cite the provenance
+**Retrieval flow (`recall`):** hybrid chunk search → entity nodes (lexical name/alias match and independent
+`name_embedding` and `summary_embedding` neighbor lists, §10) → traverse edges in relevance order. Clients cite the provenance
 returned with chunks and edges. For compatibility, MCP always returns `evidence: []` and REST returns
 `"EvidenceChunks": null`.
 
-Each recalled node includes a `reason` of `mention` (name or alias in the query) or `semantic`
-(summary embedding match). Semantic results include cosine `distance`, including zero. A node
-matched through both paths keeps the mention record and receives rank credit from both lists.
+Each recalled node includes a `reason` of `mention` (name or alias in the query), `name_semantic`
+(name embedding match), or `semantic` (summary embedding match). Vector results include cosine
+`distance`, including zero. Each vector list applies the same configured absolute distance cutoff
+and its own relative gap from its nearest hit. All three lists use the same project lens and namespace wall.
 
-Recall fuses the ranked mention and eligible summary lists by node ID. Each list contributes
+Recall fuses the three eligible lists by node ID. Each list contributes
 `1 / (60 + rank)` per node, with ranks starting at 1. Equal scores keep first encounter order,
-with the mention list read first. The eight-node cap applies after fusion, and edges are
+and each node keeps its first result record. Recall reads mentions first, then name vectors, then
+summary vectors. The eight-node cap applies after fusion, and edges are
 traversed in the resulting order.
 
 MCP `recall` and `get_node` return endpoint projects and stored lifecycle statuses alongside each

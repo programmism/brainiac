@@ -158,7 +158,7 @@ func reembedCmd() *cobra.Command {
 	var nodes bool
 	cmd := &cobra.Command{
 		Use:   "reembed",
-		Short: "Re-embed chunks from stored text or nodes from stored summaries",
+		Short: "Re-embed chunks or node names and summaries from stored text",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
 			cfg, pool, err := connect(ctx)
@@ -169,11 +169,17 @@ func reembedCmd() *cobra.Command {
 
 			c := buildCore(cfg, pool)
 			if nodes {
+				out := cmd.OutOrStdout()
+				names, err := c.ReembedNodeNames(ctx)
+				if err != nil {
+					return fmt.Errorf("re-embed node names stopped after %d updates: %w", names, err)
+				}
+				fmt.Fprintf(out, "re-embedded %d node names\n", names)
 				n, err := c.ReembedNodes(ctx)
 				if err != nil {
-					return fmt.Errorf("re-embed nodes stopped after %d updates: %w", n, err)
+					return fmt.Errorf("re-embed node summaries stopped after %d updates: %w", n, err)
 				}
-				fmt.Fprintf(cmd.OutOrStdout(), "re-embedded %d nodes\n", n)
+				fmt.Fprintf(out, "re-embedded %d node summaries\n", n)
 				return nil
 			}
 
@@ -185,6 +191,6 @@ func reembedCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&nodes, "nodes", false, "Re-embed nodes with stored summaries")
+	cmd.Flags().BoolVar(&nodes, "nodes", false, "Re-embed node names and stored summaries")
 	return cmd
 }

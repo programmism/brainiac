@@ -141,6 +141,7 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 	if len(groups) == 0 {
 		return 0, nil
 	}
+	survivors := make([]model.Node, 0, len(groups))
 	err = store.WithTx(ctx, c.pool, func(db store.DBTX) error {
 		for rep, drops := range groups {
 			survivor := nodes[rep]
@@ -149,9 +150,11 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 				drop := nodes[m]
 				aliases = mergeAliases(aliases, append([]string{drop.CanonicalName}, drop.Aliases...))
 			}
-			if err := store.UpdateNodeAliases(ctx, db, survivor.ID, aliases); err != nil {
+			if err := store.UpdateNodeAliases(ctx, db, survivor, aliases); err != nil {
 				return err
 			}
+			survivor.Aliases = aliases
+			survivors = append(survivors, survivor)
 			for _, m := range drops {
 				drop := nodes[m]
 				if err := store.RepointProposedEdges(ctx, db, drop.ID, survivor.ID); err != nil {
@@ -168,5 +171,6 @@ func (c *Core) mergeProposalGroups(ctx context.Context, nodes []model.Node, grou
 	if err != nil {
 		return 0, err
 	}
+	c.refreshNodeNames(ctx, survivors...)
 	return merged, nil
 }

@@ -120,7 +120,7 @@ type recallIn struct {
 }
 type recallNodeDTO struct {
 	nodeDTO
-	Reason   string   `json:"reason" jsonschema:"mention for a name or alias match, semantic for a summary embedding match"`
+	Reason   string   `json:"reason" jsonschema:"mention for a name or alias match, name_semantic for a name embedding match, semantic for a summary embedding match"`
 	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
 }
 

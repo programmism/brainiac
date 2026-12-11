@@ -8,7 +8,7 @@ import (
 )
 
 // TestReindexHNSW verifies the online rebuild applies the requested build params
-// to both HNSW indexes and is idempotent (#233).
+// to all HNSW indexes and is idempotent (#233).
 func TestReindexHNSW(t *testing.T) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
@@ -37,7 +37,7 @@ func TestReindexHNSW(t *testing.T) {
 	if err := ReindexHNSW(ctx, pool, 8, 32); err != nil {
 		t.Fatalf("reindex: %v", err)
 	}
-	for _, ix := range []string{"chunks_embedding_hot_idx", "nodes_summary_embedding_idx"} {
+	for _, ix := range []string{"chunks_embedding_hot_idx", "nodes_summary_embedding_idx", "nodes_name_embedding_idx"} {
 		opts := reloptions(ix)
 		if !strings.Contains(opts, "m=8") || !strings.Contains(opts, "ef_construction=32") {
 			t.Fatalf("%s reloptions = %q, want m=8 + ef_construction=32", ix, opts)

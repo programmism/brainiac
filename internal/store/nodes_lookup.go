@@ -12,15 +12,6 @@ import (
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// UpdateNodeAliases replaces a node's alias list.
-func UpdateNodeAliases(ctx context.Context, db DBTX, id string, aliases []string) error {
-	if aliases == nil {
-		aliases = []string{}
-	}
-	_, err := db.Exec(ctx, `UPDATE nodes SET aliases = $2 WHERE id = $1`, id, aliases)
-	return err
-}
-
 // UpdateNodeScope rewrites a node's identity scope (discriminators + scope_key)
 // in place. Edges reference the node by id, so they stay attached — the entity
 // keeps its facts and just changes which scope it lives in (#126).
@@ -150,14 +141,24 @@ type NodeHit struct {
 // nearest to emb by cosine distance, restricted to the given scope filter (an
 // empty filter spans all scopes).
 func FindSimilarNodes(ctx context.Context, db DBTX, emb []float32, k int, scope ScopeFilter, wall Wall) ([]NodeHit, error) {
+	return findSimilarNodes(ctx, db, emb, k, scope, wall, "summary_embedding")
+}
+
+// FindSimilarNodeNames ranks current nodes by their name embedding in the same scope as summary search.
+func FindSimilarNodeNames(ctx context.Context, db DBTX, emb []float32, k int, scope ScopeFilter, wall Wall) ([]NodeHit, error) {
+	return findSimilarNodes(ctx, db, emb, k, scope, wall, "name_embedding")
+}
+
+// column is a fixed embedding column selected by the callers above.
+func findSimilarNodes(ctx context.Context, db DBTX, emb []float32, k int, scope ScopeFilter, wall Wall, column string) ([]NodeHit, error) {
 	vec := pgvector.NewHalfVector(emb).String()
 	rows, err := db.Query(ctx, `
-		SELECT `+nodeCols+`, (summary_embedding <=> $1::halfvec)::float8 AS distance
+		SELECT `+nodeCols+`, (`+column+` <=> $1::halfvec)::float8 AS distance
 		FROM nodes
-		WHERE status = 'current' AND summary_embedding IS NOT NULL
+		WHERE status = 'current' AND `+column+` IS NOT NULL
 		  AND (cardinality($3::text[]) = 0 OR scope_key = ANY($3::text[]))
 		  AND `+projectClause(4)+`
-		ORDER BY summary_embedding <=> $1::halfvec
+		ORDER BY `+column+` <=> $1::halfvec
 		LIMIT $2`, vec, k, scope.arg(), wall.arg())
 	if err != nil {
 		return nil, err

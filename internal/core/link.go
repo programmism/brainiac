@@ -119,6 +119,9 @@ func ensureNode(ctx context.Context, db store.DBTX, name, scope string, disc map
 		Summary:          name,
 		SummaryEmbedding: emb,
 	}
+	if nodeNameText(*n) != "" {
+		n.NameEmbedding = emb // both document inputs are the canonical name
+	}
 	if err := store.InsertNode(ctx, db, n); err != nil {
 		if errors.Is(err, store.ErrNodeExists) {
 			// Concurrent create won the race — reuse the existing node (#220).

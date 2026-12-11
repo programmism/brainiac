@@ -93,8 +93,8 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	res.Chunks = chunks
 	res.bestChunkDistance = nearestChunk
 
-	// 2. Rank nodes within the same lens. Exact name/alias mentions qualify
-	//    independently of a node's summary embedding.
+	// 2. Rank nodes within the same lens. Exact mentions and the two vector
+	//    searches each supply a ranked list.
 	mentioned, err := store.FindNodesByMention(ctx, c.pool, query, minMentionLen, scope, wall)
 	if err != nil {
 		return nil, fmt.Errorf("find nodes by mention: %w", err)
@@ -104,26 +104,17 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		mentions[i] = RecallNode{Node: n, Reason: "mention"}
 	}
 
-	// Vector neighbors are admitted by an absolute cutoff and a relative gap from
-	//     the best hit, so a single strong match isn't diluted by a weakly-similar
-	//     tail (recall precision fix). Hits are sorted nearest-first. Reuses the
-	//     query embedding computed above.
+	nameHits, err := store.FindSimilarNodeNames(ctx, c.pool, emb, DefaultRecallNodes, scope, wall)
+	if err != nil {
+		return nil, fmt.Errorf("find nodes by name embedding: %w", err)
+	}
 	nodeHits, err := store.FindSimilarNodes(ctx, c.pool, emb, DefaultRecallNodes, scope, wall)
 	if err != nil {
 		return nil, fmt.Errorf("find nodes: %w", err)
 	}
-	semantic := make([]RecallNode, 0, len(nodeHits))
-	for i, nh := range nodeHits {
-		if nh.Distance > c.retrieval.MaxNodeDistance {
-			break // past the absolute cutoff — nothing further qualifies
-		}
-		if i > 0 && nh.Distance > nodeHits[0].Distance+c.retrieval.NodeDistanceGap {
-			break // much farther than the best hit — a diluting tail
-		}
-		semantic = append(semantic, RecallNode{Node: nh.Node, Reason: "semantic", Distance: &nh.Distance})
-	}
-	// Mention records take precedence for provenance when a node matches both lanes.
-	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, semantic)
+	names := c.eligibleNodeHits(nameHits, "name_semantic")
+	summaries := c.eligibleNodeHits(nodeHits, "semantic")
+	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, names, summaries)
 
 	// 3. Traverse edges (incl. supersedes history) for the admitted nodes, in
 	//    priority order. Bound hub-node fan-out (#73) and resolve endpoint metadata
@@ -158,6 +149,19 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		res.ScopeFallback = onlyGlobal(res)
 	}
 	return res, nil
+}
+
+// eligibleNodeHits applies the absolute cutoff and the gap from the best hit
+// within each nearest-first vector list.
+func (c *Core) eligibleNodeHits(hits []store.NodeHit, reason string) []RecallNode {
+	var eligible []RecallNode
+	for _, hit := range hits {
+		if !(hit.Distance <= c.retrieval.MaxNodeDistance && hit.Distance <= hits[0].Distance+c.retrieval.NodeDistanceGap) {
+			break
+		}
+		eligible = append(eligible, RecallNode{Node: hit.Node, Reason: reason, Distance: &hit.Distance})
+	}
+	return eligible
 }
 
 // onlyGlobal reports whether a non-empty result set is entirely global-scoped.

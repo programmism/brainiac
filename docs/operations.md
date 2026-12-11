@@ -145,24 +145,24 @@ as the app and run both commands to refresh the corpus:
 
 ```bash
 kb reembed           # chunks, from stored raw text
-kb reembed --nodes   # nodes, from stored summaries
+kb reembed --nodes   # nodes, from stored names, types, aliases, and summaries
 ```
 
-In Compose, use `docker compose exec app /kb reembed --nodes` for the node pass. The node pass
-reports how many vectors it updated. If it stops early, you can rerun it with the same configuration.
-Legacy nodes with a vector and no summary are skipped. Their original summary text was never
-stored and cannot be recovered through re-embedding.
+After upgrading to the name embedding schema, run `kb reembed --nodes` to backfill existing nodes.
+In Compose, use `docker compose exec app /kb reembed --nodes`. The command reports name and summary
+updates separately. If it stops early, rerun it with the same configuration. A stub without a
+summary gets a name vector. Any legacy summary vector on that stub is preserved.
 
 ### Vector index maintenance
 
-The hot-tier vector index is partial
-(`chunks_embedding_hot_idx WHERE tier = 'hot'`, plus `nodes_summary_embedding_idx`).
-Heavy re-embedding / tier flips can bloat it and drift recall. After a large
+The chunk vector index covers the hot tier. The name and summary vector indexes cover current nodes.
+Heavy re-embedding or tier changes can bloat the indexes and affect recall. After a large
 backfill or re-embed, rebuild without taking a write lock:
 
 ```sql
 REINDEX INDEX CONCURRENTLY chunks_embedding_hot_idx;
 REINDEX INDEX CONCURRENTLY nodes_summary_embedding_idx;
+REINDEX INDEX CONCURRENTLY nodes_name_embedding_idx;
 ```
 
 **HNSW build parameters (#233).** The indexes ship with pgvector's defaults
@@ -175,7 +175,7 @@ apply with:
 kb reindex   # or: docker compose exec app /kb reindex
 ```
 
-`reindex` rebuilds both indexes **online** (`CREATE INDEX CONCURRENTLY` → drop →
+`reindex` rebuilds the vector indexes **online** (`CREATE INDEX CONCURRENTLY` → drop →
 rename), so search keeps serving throughout. `REINDEX` alone rebuilds with the
 *existing* params, so use `kb reindex` when you're *changing* `m`/`ef_construction`.
 A higher `m`/`ef_construction` costs build time and index size (watch the ½-RAM

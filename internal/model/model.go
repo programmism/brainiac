@@ -86,6 +86,8 @@ type Node struct {
 	// clients, so a recalled/looked-up entity can describe and cite itself (#181).
 	Summary          string    `json:"summary,omitempty"`
 	SummaryEmbedding []float32 `json:"-"`
+	// NameEmbedding is derived from the type, canonical name, and aliases for recall.
+	NameEmbedding []float32 `json:"-"`
 	// Rollup is a curated "current state of X" synthesis over a hub node's detailed
 	// edge history (#198). Descriptive prose, not identity — never affects dedup.
 	Rollup          string     `json:"rollup,omitempty"`
