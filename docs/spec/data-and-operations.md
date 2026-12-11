@@ -155,6 +155,10 @@ They retain their text rank for fusion and report their cosine distance in `dist
 `capture` (or `remember`/`link` separately). Capture records optional endpoint summaries, then uses
 `link` to upsert endpoints and add the edge (with `why`, provenance, author) in one transaction.
 
+The [agent instructions](../agent-memory.md) choose one canonical project name for reads and writes,
+pair entity saves with an evidenced relationship, and ask agents to verify those links and review
+duplicate warnings before ending a session.
+
 When `link` creates an endpoint, it uses the canonical name alone as the fallback summary and embeds it
 when an embedder is configured. The endpoint is `current` with no inferred type or aliases. Only a scoped
 lookup miss requires embedding, and an embedding failure aborts the link before it can persist any new

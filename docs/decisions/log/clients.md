@@ -2,6 +2,12 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-11 — Keep agent memory writes linked
+
+The pasteable agent instructions use a stable project name across checkouts, record an evidenced
+relationship with each entity save, and verify links at the end of the session. Agents inspect
+duplicate warnings before choosing a repair. The guide and `brainiac instructions` carry the same text.
+
 ### 2026-12-06 — Content lint for machine- and account-specific values (#463)
 
 `scripts/check-file-size.sh` kept files readable; nothing checked what was *in* them. Absolute home
