@@ -64,9 +64,26 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 
 The librarian pass is **mandatory, not optional** — skipping node dedup is the top failure mode (§11).
 
-**Running it.** `core.Consolidate()` proposes; it never auto-applies. Surfaces:
-- **CLI:** `kb consolidate` prints the report; `kb merge --keep <id> --drop <id>` applies an approved merge
-  (`Core.ApplyMerge`), `supersede`/`link` handle the rest.
+**Review order.** Within the merge section, normalized-name groups come first, larger groups first,
+followed by semantic pairs from closest to farthest. The oldest member of a normalized-name group is
+the proposed keeper. Conflict pairs from smaller source/type groups come before larger fan-outs, and
+split candidates with more conflicting pairs come first. Flagged and aging edges go oldest check first
+(last confirmed, or created if never confirmed). Orphans with a summary or rollup come before bare
+nodes, newest first within each group. Rollups rank by current edge count, highest first. Stable IDs
+break ties. None of these priorities changes an approval or the age cutoff.
+
+**Running it.** `core.Consolidate()` proposes; it never auto-applies. `core.ConsolidatePage()` applies
+the same zero-based offset and limit to each ranked section. The default limit is 10 when paging, with
+a maximum of 100. `counts` gives the full totals by section and `next_offset` is present while any
+section has items beyond the page. A changed graph can shift the positions between requests.
+
+- **WebUI:** Consolidate shows five items per section, with Previous and Next. The REST API returns a
+  page when `limit` or `offset` is provided and the full ranked report when both are omitted.
+- **MCP:** `consolidate` returns the first page by default. Keep the same `limit` and pass
+  `next_offset` as `offset` to continue. Only pass `refresh: true` when you want to refresh stale flags.
+- **CLI:** `kb consolidate` refreshes stale flags and prints the full report. Use
+  `kb consolidate --limit 10 --offset 10 --refresh=false` to read the next page without refreshing flags.
+  `kb merge --keep <id> --drop <id>` applies an approved merge (`Core.ApplyMerge`).
 - **Schedule:** external cron, e.g. weekly `0 3 * * 0 kb consolidate` (matches `consolidation.schedule` in
   config). A scheduled run surfaces candidates for review; humans approve merges via the CLI or the WebUI
   consolidation queue (#25).

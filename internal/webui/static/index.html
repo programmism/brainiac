@@ -17,6 +17,8 @@
     .row { display:flex; gap:8px; margin-bottom:16px; }
     input[type=text] { flex:1; padding:10px 12px; background:var(--panel); border:1px solid var(--line); border-radius:6px; color:var(--fg); }
     button { padding:10px 16px; background:var(--accent); color:#06101f; border:0; border-radius:6px; font-weight:600; cursor:pointer; }
+    #consolidate-controls { align-items:center; flex-wrap:wrap; }
+    #consolidate button:disabled { opacity:.45; cursor:default; }
     .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:10px; }
     .meta { color:var(--muted); font-size:12px; margin-bottom:4px; }
     .dist { color:var(--accent); font-variant-numeric:tabular-nums; }
@@ -93,7 +95,12 @@
     </section>
 
     <section id="consolidate" class="hidden">
-      <div class="row"><button onclick="doConsolidate()">Refresh</button></div>
+      <div class="row" id="consolidate-controls">
+        <button onclick="doConsolidate()">Refresh</button>
+        <button id="consolidate-previous" disabled>Previous</button>
+        <button id="consolidate-next" disabled>Next</button>
+        <span id="consolidate-status" role="status" class="meta"></span>
+      </div>
       <div id="consolidate-results"></div>
     </section>
 
@@ -331,73 +338,6 @@
       return data || {};
     }
 
-    async function doConsolidate() {
-      const box = $('consolidate-results'); box.innerHTML = '<div class="empty">loading…</div>';
-      try {
-        const r = await getJSON('/api/consolidate');
-        const groups = (r.merge_groups || []).map(g => {
-          const keep = g[0];
-          const names = g.map(n => esc(n.canonical_name)).join(' ↔ ');
-          const btns = g.slice(1).map(n =>
-            `<button onclick="mergeNodes('${keep.id}','${n.id}')">Merge « ${esc(n.canonical_name)} » into « ${esc(keep.canonical_name)} »</button>`
-          ).join(' ');
-          return `<div class="card"><div>${names}</div><div class="row" style="margin-top:8px">${btns}</div></div>`;
-        }).join('') || '<div class="empty">no merge candidates</div>';
-
-        const crossScope = (r.cross_scope_duplicates || []).map(group => {
-          const names = group.nodes.map(n => `${esc(n.name)} ${scopeBadge(n.scope || 'global')}`);
-          return `<div class="card">${names.join(' ↔ ')}</div>`;
-        }).join('');
-
-        const conflicts = (r.conflicts || []).map(c =>
-          `<div class="edge"><span class="name">${esc(c.from)}</span> —${esc(c.type)}→ ${esc(c.to_a)} <span class="meta">vs</span> ${esc(c.to_b)}` +
-          ` <button onclick="retireEdge('${c.edge_b}')">keep « ${esc(c.to_a)} »</button>` +
-          ` <button onclick="retireEdge('${c.edge_a}')">keep « ${esc(c.to_b)} »</button></div>`
-        ).join('') || '<div class="empty">no conflicts</div>';
-
-        const splits = (r.splits || []).map(s =>
-          `<div class="edge"><span class="name">${esc(s.node.canonical_name)}</span> — contradictory edges` +
-          ` <span class="meta">(route with CLI: kb split)</span></div>`
-        ).join('') || '<div class="empty">no split candidates</div>';
-
-        const stale = (r.stale || []).map(e =>
-          `<div class="edge">${esc(e.type)} <span class="meta">[${esc(e.source_uri || e.id)}]</span> <button onclick="confirmEdge('${e.id}')">Confirm</button></div>`
-        ).join('') || '<div class="empty">no stale edges</div>';
-
-        const rollups = (r.rollups || []).map(x => `${esc(x.name)} (${x.edge_count})`).join(', ') || '—';
-
-        const help = {
-          merge: 'Nodes that look like the same entity (same normalized name + scope). Merge duplicates; nothing is auto-applied.',
-          conflicts: 'Two current edges disagree — same source and relationship, different target. Keep the correct one; the other is retired to history (still reachable via recall).',
-          splits: 'One entity whose edges contradict — it may conflate two things (e.g. prod vs staging). Route them apart with the CLI: kb split.',
-          stale: 'The source changed since this edge was last confirmed. Confirm if it still holds, or retire it.',
-          rollups: 'Hub nodes with many edges — candidates for a "current state of X" summary over the detailed history.',
-        };
-        const h = (title, key) => `<h3>${title}</h3><div class="help">${help[key]}</div>`;
-        box.innerHTML =
-          writeGate() +
-          h('Merge candidates', 'merge') + groups +
-          (crossScope ? '<h3>Cross-scope duplicates (report only)</h3>' + crossScope : '') +
-          h('Conflicts', 'conflicts') + `<div class="card">${conflicts}</div>` +
-          h('Split candidates', 'splits') + `<div class="card">${splits}</div>` +
-          h('Stale edges', 'stale') + `<div class="card">${stale}</div>` +
-          h('Rollup candidates', 'rollups') + `<div class="card">${rollups}</div>`;
-      } catch (e) { box.innerHTML = `<div class="empty">error: ${esc(e.message)}</div>`; }
-    }
-
-    async function mergeNodes(keep, drop) {
-      try { await post('/api/merge', { Keep: keep, Drop: drop }); doConsolidate(); }
-      catch (e) { alert('merge failed: ' + e.message); }
-    }
-    async function confirmEdge(id) {
-      try { await post('/api/edges/' + encodeURIComponent(id) + '/confirm'); doConsolidate(); }
-      catch (e) { alert('confirm failed: ' + e.message); }
-    }
-    async function retireEdge(id) {
-      try { await post('/api/edges/' + encodeURIComponent(id) + '/retire'); doConsolidate(); }
-      catch (e) { alert('retire failed: ' + e.message); }
-    }
-
     // Extraction proposals: nodes/edges the local-LLM extractor suggested,
     // awaiting approval before they become part of the memory.
     async function doProposals() {
@@ -529,5 +469,6 @@
     $('auth-token').addEventListener('keydown', e => { if (e.key === 'Enter') saveToken(); });
     loadCapabilities();
   </script>
+  <script src="/consolidation.js"></script>
 </body>
 </html>

@@ -7,10 +7,14 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/programmism/brainiac/internal/core"
 )
 
 func consolidateCmd() *cobra.Command {
-	return &cobra.Command{
+	var limit, offset int
+	var refresh bool
+	cmd := &cobra.Command{
 		Use:   "consolidate",
 		Short: "Run the librarian pass and print review candidates",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -21,11 +25,23 @@ func consolidateCmd() *cobra.Command {
 			}
 			defer pool.Close()
 
-			rep, err := buildCore(cfg, pool).Consolidate(ctx, true)
+			c := buildCore(cfg, pool)
+			var rep *core.ConsolidationReport
+			if cmd.Flags().Changed("limit") || cmd.Flags().Changed("offset") {
+				rep, err = c.ConsolidatePage(ctx, refresh, limit, offset)
+			} else {
+				rep, err = c.Consolidate(ctx, refresh)
+			}
 			if err != nil {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if rep.ConsolidationPage != nil {
+				fmt.Fprintf(out, "Page at offset %d (up to %d items per section)\n", rep.Offset, rep.Limit)
+				if rep.NextOffset != 0 {
+					fmt.Fprintf(out, "Next page: --limit %d --offset %d --refresh=false\n", rep.Limit, rep.NextOffset)
+				}
+			}
 			fmt.Fprintf(out, "merge candidates (%d groups):\n", len(rep.MergeGroups))
 			for _, g := range rep.MergeGroups {
 				names := make([]string, 0, len(g))
@@ -57,6 +73,9 @@ func consolidateCmd() *cobra.Command {
 				fmt.Fprintf(out, "  - %s -%s-> %s (%s)  vs  %s (%s)\n", c.From, c.Type, c.ToA, c.EdgeA, c.ToB, c.EdgeB)
 			}
 			fmt.Fprintf(out, "stale edges: %d\n", len(rep.Stale))
+			for _, e := range rep.Stale {
+				fmt.Fprintf(out, "  - %s -%s-> %s (edge %s)\n", rep.EndpointNames[e.FromID], e.Type, rep.EndpointNames[e.ToID], e.ID)
+			}
 			fmt.Fprintf(out, "rollup candidates (%d):\n", len(rep.Rollups))
 			for _, r := range rep.Rollups {
 				fmt.Fprintf(out, "  - %s (%d edges)\n", r.Name, r.EdgeCount)
@@ -72,6 +91,10 @@ func consolidateCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().IntVar(&limit, "limit", 0, "page size per section (default 10 when paging, maximum 100)")
+	cmd.Flags().IntVar(&offset, "offset", 0, "items to skip in each ranked section")
+	cmd.Flags().BoolVar(&refresh, "refresh", true, "refresh source-based stale flags before reading the report")
+	return cmd
 }
 
 func mergeCmd() *cobra.Command {

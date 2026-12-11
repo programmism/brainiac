@@ -3,6 +3,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -129,9 +130,31 @@ func mountReadRoutes(r chi.Router, c *core.Core, reg *metrics.Registry, logs *lo
 
 	// Consolidation queue (interactive).
 	r.Get("/consolidate", func(w http.ResponseWriter, req *http.Request) {
-		rep, err := c.Consolidate(req.Context(), false)
+		ctx, q := req.Context(), req.URL.Query()
+		var rep *core.ConsolidationReport
+		var err error
+		if q.Has("limit") || q.Has("offset") {
+			limit, offset := 0, 0
+			if q.Has("limit") {
+				limit, err = strconv.Atoi(q.Get("limit"))
+			}
+			if err == nil && q.Has("offset") {
+				offset, err = strconv.Atoi(q.Get("offset"))
+			}
+			if err != nil {
+				writeError(ctx, w, http.StatusBadRequest, errors.New("limit and offset must be integers"))
+				return
+			}
+			rep, err = c.ConsolidatePage(ctx, false, limit, offset)
+		} else {
+			rep, err = c.Consolidate(ctx, false)
+		}
+		if errors.Is(err, core.ErrConsolidationPage) {
+			writeError(ctx, w, http.StatusBadRequest, err)
+			return
+		}
 		if err != nil {
-			writeError(req.Context(), w, http.StatusInternalServerError, err)
+			writeError(ctx, w, http.StatusInternalServerError, err)
 			return
 		}
 		writeJSON(w, http.StatusOK, rep)

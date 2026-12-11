@@ -78,22 +78,33 @@ func ProposeNodeSplits(ctx context.Context, db DBTX) ([]string, error) {
 	return ids, rows.Err()
 }
 
+// SemanticMergeCandidate contains a same-scope pair and its cosine distance.
+type SemanticMergeCandidate struct {
+	Nodes    [2]model.Node
+	Distance float64
+}
+
 // ProposeSemanticMergeCandidates returns pairs of current same-scope nodes whose
 // summary embeddings are within maxDist cosine — likely duplicates the exact-name
 // pass misses ("Postgres" vs "PostgreSQL", typos, reworded aliases). Each node's
 // nearest same-scope neighbour is found via the HNSW index (LATERAL), then pairs
-// are de-duplicated (a.id < b.id). This is the semantic half of the librarian's
+// are de-duplicated. This is the semantic half of the librarian's
 // merge detection (#260); the exact-name half is ProposeNodeMerges.
-func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float64) ([][2]model.Node, error) {
+func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float64) ([]SemanticMergeCandidate, error) {
 	rows, err := db.Query(ctx, `
-		SELECT a.id, b.id
+		SELECT a.id, b.id, b.dist
 		FROM nodes a
 		CROSS JOIN LATERAL (
-			SELECT n.id, (a.summary_embedding <=> n.summary_embedding)::float8 AS dist
-			FROM nodes n
-			WHERE n.status = 'current' AND n.summary_embedding IS NOT NULL
-			  AND n.scope_key = a.scope_key AND n.id <> a.id
-			ORDER BY a.summary_embedding <=> n.summary_embedding
+			SELECT nearest.id, nearest.dist
+			FROM (
+				SELECT n.id, a.summary_embedding <=> n.summary_embedding AS dist
+				FROM nodes n
+				WHERE n.status = 'current' AND n.summary_embedding IS NOT NULL
+				  AND n.scope_key = a.scope_key AND n.id <> a.id
+				ORDER BY a.summary_embedding <=> n.summary_embedding
+				FETCH FIRST 1 ROW WITH TIES
+			) nearest
+			ORDER BY nearest.id
 			LIMIT 1
 		) b
 		WHERE a.status = 'current' AND a.summary_embedding IS NOT NULL
@@ -103,30 +114,24 @@ func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float6
 	}
 	defer rows.Close()
 
-	seen := make(map[string]bool)
-	var ids [][2]string
+	distances := make(map[[2]string]float64)
 	need := make(map[string]bool)
 	for rows.Next() {
 		var x, y string
-		if err := rows.Scan(&x, &y); err != nil {
+		var distance float64
+		if err := rows.Scan(&x, &y, &distance); err != nil {
 			return nil, err
 		}
-		lo, hi := x, y
-		if lo > hi {
-			lo, hi = hi, lo
+		if x > y {
+			x, y = y, x
 		}
-		key := lo + "\x00" + hi
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		ids = append(ids, [2]string{lo, hi})
-		need[lo], need[hi] = true, true
+		distances[[2]string{x, y}] = distance
+		need[x], need[y] = true, true
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if len(ids) == 0 {
+	if len(distances) == 0 {
 		return nil, nil
 	}
 
@@ -138,12 +143,12 @@ func ProposeSemanticMergeCandidates(ctx context.Context, db DBTX, maxDist float6
 	if err != nil {
 		return nil, err
 	}
-	pairs := make([][2]model.Node, 0, len(ids))
-	for _, p := range ids {
+	pairs := make([]SemanticMergeCandidate, 0, len(distances))
+	for p, distance := range distances {
 		a, okA := byID[p[0]]
 		b, okB := byID[p[1]]
 		if okA && okB {
-			pairs = append(pairs, [2]model.Node{a, b})
+			pairs = append(pairs, SemanticMergeCandidate{Nodes: [2]model.Node{a, b}, Distance: distance})
 		}
 	}
 	return pairs, nil
@@ -182,7 +187,7 @@ func ProposeNodeMerges(ctx context.Context, db DBTX) ([][]model.Node, error) {
 			SELECT scope_key, `+normExpr+` FROM nodes WHERE status = 'current' AND `+normExpr+` <> ''
 			GROUP BY scope_key, `+normExpr+` HAVING count(*) > 1
 		)
-		ORDER BY scope_key, norm, created_at`)
+		ORDER BY scope_key, norm, created_at, id`)
 	if err != nil {
 		return nil, err
 	}

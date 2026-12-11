@@ -145,6 +145,10 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 	if got := rep.Stale[0]; got.From != "Checkout" || got.To != "PaymentGateway" || got.SourceURI != "doc://checkout" {
 		t.Fatalf("stale edge should name its endpoints and source: %+v", got)
 	}
+	tail := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{"limit": 1, "offset": 1})
+	if tail.ConsolidationPage == nil || tail.Counts["stale"] != 1 || tail.Limit != 1 || tail.Offset != 1 || tail.NextOffset != 0 || len(tail.Stale) != 0 {
+		t.Fatalf("past the stale section: %+v, edges: %v", tail.ConsolidationPage, tail.Stale)
+	}
 	callTool[okOut](ctx, t, cs, "edge_status", map[string]any{"edge_id": edge.EdgeID, "action": "confirm"})
 	if rep := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{}); rep.Counts["stale"] != 0 {
 		t.Fatalf("confirm should clear the stale flag, got %+v", rep.Counts)

@@ -14,13 +14,10 @@ import (
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// defaultCurationLimit caps each section of the consolidation report. The full
-// report can run to hundreds of items; a caller that needs more asks for more.
-const defaultCurationLimit = 10
-
 type consolidateIn struct {
 	Refresh bool `json:"refresh,omitempty" jsonschema:"also re-flag edges whose source document changed since they were recorded (the one write this makes; reversible with edge_status confirm). Default false — report only."`
-	Limit   int  `json:"limit,omitempty" jsonschema:"maximum items per section (default 10); counts always reflect the full report"`
+	Limit   int  `json:"limit,omitempty" jsonschema:"page size per section (default 10, maximum 100); counts describe the full report"`
+	Offset  int  `json:"offset,omitempty" jsonschema:"items to skip in each ranked section (default 0); pass next_offset from the previous page to continue"`
 }
 
 type nodeRefDTO struct {
@@ -57,18 +54,17 @@ type splitCandidateDTO struct {
 	Edges []edgeRefDTO `json:"edges"`
 }
 
-// consolidateOut carries both the totals and a bounded sample of each section,
-// so one call answers "is there anything to do" without paging the whole graph.
+// consolidateOut carries a ranked page and the full totals for each section.
 type consolidateOut struct {
-	Counts               map[string]int             `json:"counts"`
+	*core.ConsolidationPage
 	MergeGroups          [][]nodeRefDTO             `json:"merge_groups,omitempty"`
-	CrossScopeDuplicates []core.CrossScopeDuplicate `json:"cross_scope_duplicates,omitempty"`
 	Splits               []splitCandidateDTO        `json:"splits,omitempty"`
 	Conflicts            []conflictDTO              `json:"conflicts,omitempty"`
 	Stale                []edgeRefDTO               `json:"stale,omitempty"`
 	Aging                []edgeRefDTO               `json:"aging,omitempty"`
 	Orphans              []nodeRefDTO               `json:"orphans,omitempty"`
 	Rollups              []rollupCandidateDTO       `json:"rollups,omitempty"`
+	CrossScopeDuplicates []core.CrossScopeDuplicate `json:"cross_scope_duplicates,omitempty"`
 }
 
 func nodeRef(n model.Node) nodeRefDTO {
@@ -87,59 +83,48 @@ func edgeRef(e model.Edge, names map[string]string) edgeRefDTO {
 	return edgeRefDTO{ID: e.ID, From: name(e.FromID), Type: e.Type, To: name(e.ToID), Why: e.Why, SourceURI: e.SourceURI}
 }
 
-// clamp returns at most n items, so each report section stays small.
-func clamp[T any](in []T, n int) []T {
-	if len(in) > n {
-		return in[:n]
-	}
-	return in
-}
-
 func consolidateTool(c *core.Core) mcp.ToolHandlerFor[consolidateIn, consolidateOut] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in consolidateIn) (*mcp.CallToolResult, consolidateOut, error) {
-		if in.Limit <= 0 {
-			in.Limit = defaultCurationLimit
-		}
-		r, err := c.Consolidate(ctx, in.Refresh)
+		r, err := c.ConsolidatePage(ctx, in.Refresh, in.Limit, in.Offset)
 		if err != nil {
 			return nil, consolidateOut{}, err
 		}
-		out := consolidateOut{Counts: map[string]int{
-			"merge_groups": len(r.MergeGroups), "splits": len(r.Splits), "conflicts": len(r.Conflicts),
-			"stale": len(r.Stale), "aging": len(r.Aging), "orphans": len(r.Orphans), "rollups": len(r.Rollups),
-			"cross_scope_duplicates": len(r.CrossScopeDuplicates),
-		}, CrossScopeDuplicates: clamp(r.CrossScopeDuplicates, in.Limit)}
-		for _, g := range clamp(r.MergeGroups, in.Limit) {
+		out := consolidateOut{ConsolidationPage: r.ConsolidationPage, CrossScopeDuplicates: r.CrossScopeDuplicates}
+		for _, g := range r.MergeGroups {
 			group := make([]nodeRefDTO, 0, len(g))
 			for _, n := range g {
 				group = append(group, nodeRef(n))
 			}
 			out.MergeGroups = append(out.MergeGroups, group)
 		}
-		for _, s := range clamp(r.Splits, in.Limit) {
+		for _, s := range r.Splits {
 			sc := splitCandidateDTO{Node: nodeRef(s.Node)}
 			for _, e := range s.Edges {
 				sc.Edges = append(sc.Edges, edgeRef(e.Edge, r.EndpointNames))
 			}
 			out.Splits = append(out.Splits, sc)
 		}
-		for _, cf := range clamp(r.Conflicts, in.Limit) {
+		for _, cf := range r.Conflicts {
 			out.Conflicts = append(out.Conflicts, conflictDTO{From: cf.From, Type: cf.Type, ToA: cf.ToA, ToB: cf.ToB, EdgeA: cf.EdgeA, EdgeB: cf.EdgeB})
 		}
-		for _, e := range clamp(r.Stale, in.Limit) {
+		for _, e := range r.Stale {
 			out.Stale = append(out.Stale, edgeRef(e, r.EndpointNames))
 		}
-		for _, e := range clamp(r.Aging, in.Limit) {
+		for _, e := range r.Aging {
 			out.Aging = append(out.Aging, edgeRef(e, r.EndpointNames))
 		}
-		for _, n := range clamp(r.Orphans, in.Limit) {
+		for _, n := range r.Orphans {
 			out.Orphans = append(out.Orphans, nodeRef(n))
 		}
-		for _, rc := range clamp(r.Rollups, in.Limit) {
+		for _, rc := range r.Rollups {
 			out.Rollups = append(out.Rollups, rollupCandidateDTO{NodeID: rc.NodeID, Name: rc.Name, EdgeCount: rc.EdgeCount})
 		}
-		return text(fmt.Sprintf("%d merge group(s), %d cross-scope duplicate group(s), %d conflict(s), %d stale, %d aging, %d orphan(s), %d split and %d rollup candidate(s)",
-			len(r.MergeGroups), len(r.CrossScopeDuplicates), len(r.Conflicts), len(r.Stale), len(r.Aging), len(r.Orphans), len(r.Splits), len(r.Rollups))), out, nil
+		summary := fmt.Sprintf("%d merge group(s), %d cross-scope duplicate group(s), %d conflict(s), %d stale, %d aging, %d orphan(s), %d split and %d rollup candidate(s)",
+			r.Counts["merge_groups"], r.Counts["cross_scope_duplicates"], r.Counts["conflicts"], r.Counts["stale"], r.Counts["aging"], r.Counts["orphans"], r.Counts["splits"], r.Counts["rollups"])
+		if r.NextOffset != 0 {
+			summary += fmt.Sprintf(". Next offset: %d", r.NextOffset)
+		}
+		return text(summary), out, nil
 	}
 }
 

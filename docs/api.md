@@ -29,7 +29,7 @@ Primary agent access is over **MCP** (stdio), not this API — see
 | `/recall` | `q` (required), `project` | chunks + nodes + edges (with `why`) + `scope`/`scope_fallback` + legacy `EvidenceChunks` (always `null`) |
 | `/node` | `name` or `id` (one required), `project`, `as_of` | one entity's full record + edges; `as_of` (RFC3339 / `YYYY-MM-DD`) returns its state at a past date |
 | `/graph` | `limit` | bounded node/edge snapshot for visualization |
-| `/consolidate` | — | read-only librarian report. `cross_scope_duplicates` carries informational groups with `reason: "cross-scope"` and node `id`, `name` and `scope` (empty for global). The field appears for unwalled callers with matches. |
+| `/consolidate` | `limit`, `offset` | ranked librarian report, read-only. Either parameter enables per-section paging and adds `counts`, `limit`, `offset` and, if more items remain, `next_offset`. The paging default is 10 per section, maximum 100. Cross-scope duplicates are paged separately and report-only. Unwalled callers can see each node’s ID, name and scope. |
 | `/proposals` | `limit` | pending local-extractor proposals (empty unless enabled) |
 | `/logs` | `limit` | recent app + access logs (only when a log sink is set; **not** mounted under isolation) |
 

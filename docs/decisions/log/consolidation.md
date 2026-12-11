@@ -2,6 +2,14 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-11 — Rank and page the consolidation queue
+
+The seven review sections have different signals, so each uses its own ranking instead of a score
+shared across unlike candidates. Rank the complete candidate lists before taking a page, with stable
+ID tie-breaks. Return full totals and a continuation offset that works even if some sections finish
+early. Remove the rollup query's fixed cap so the tail can be reviewed. The core owns ranking and
+paging, and the WebUI, MCP and CLI keep their existing review actions.
+
 ### 2026-12-11 — Report duplicates across project scopes
 
 Consolidate reports `cross-scope` groups when current nodes share a non-empty normalized name and
