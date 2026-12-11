@@ -93,29 +93,18 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	res.Chunks = chunks
 	res.bestChunkDistance = nearestChunk
 
-	// 2. Relevant nodes, same lens, from two paths: lexical name/alias mentions
-	//    first, then summary-embedding neighbors that pass the relevance cutoffs.
-	//    Lexical hits reach named nodes regardless of their summary and rank
-	//    highest, so their edges are traversed first under the budget below.
-	seenNode := make(map[string]bool)
-	addNode := func(n RecallNode) {
-		if seenNode[n.ID] || len(res.Nodes) >= maxRecallNodes {
-			return
-		}
-		seenNode[n.ID] = true
-		res.Nodes = append(res.Nodes, n)
-	}
-
-	// 2a. Lexical mentions — distance-independent, highest priority.
+	// 2. Rank nodes within the same lens. Exact name/alias mentions qualify
+	//    independently of a node's summary embedding.
 	mentioned, err := store.FindNodesByMention(ctx, c.pool, query, minMentionLen, scope, wall)
 	if err != nil {
 		return nil, fmt.Errorf("find nodes by mention: %w", err)
 	}
-	for _, n := range mentioned {
-		addNode(RecallNode{Node: n, Reason: "mention"})
+	mentions := make([]RecallNode, len(mentioned))
+	for i, n := range mentioned {
+		mentions[i] = RecallNode{Node: n, Reason: "mention"}
 	}
 
-	// 2b. Vector neighbors, admitted by an absolute cutoff and a relative gap from
+	// Vector neighbors are admitted by an absolute cutoff and a relative gap from
 	//     the best hit, so a single strong match isn't diluted by a weakly-similar
 	//     tail (recall precision fix). Hits are sorted nearest-first. Reuses the
 	//     query embedding computed above.
@@ -123,6 +112,7 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	if err != nil {
 		return nil, fmt.Errorf("find nodes: %w", err)
 	}
+	semantic := make([]RecallNode, 0, len(nodeHits))
 	for i, nh := range nodeHits {
 		if nh.Distance > c.retrieval.MaxNodeDistance {
 			break // past the absolute cutoff — nothing further qualifies
@@ -130,8 +120,10 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		if i > 0 && nh.Distance > nodeHits[0].Distance+c.retrieval.NodeDistanceGap {
 			break // much farther than the best hit — a diluting tail
 		}
-		addNode(RecallNode{Node: nh.Node, Reason: "semantic", Distance: &nh.Distance})
+		semantic = append(semantic, RecallNode{Node: nh.Node, Reason: "semantic", Distance: &nh.Distance})
 	}
+	// Mention records take precedence for provenance when a node matches both lanes.
+	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, semantic)
 
 	// 3. Traverse edges (incl. supersedes history) for the admitted nodes, in
 	//    priority order. Bound hub-node fan-out (#73) and resolve endpoint metadata

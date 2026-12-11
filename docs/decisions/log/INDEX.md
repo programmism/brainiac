@@ -142,6 +142,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-11` [Fuse node retrieval by reciprocal rank](retrieval.md#2026-12-11--fuse-node-retrieval-by-reciprocal-rank)
 - `2026-12-11` [Graph and empty-bundle golden evaluation](retrieval.md#2026-12-11--graph-and-empty-bundle-golden-evaluation)
 - `2026-12-10` [Name-derived fallback vectors for new link endpoints](retrieval.md#2026-12-10--name-derived-fallback-vectors-for-new-link-endpoints)
 - `2026-12-10` [Drop the edge-to-chunk lookup from recall](retrieval.md#2026-12-10--drop-the-edge-to-chunk-lookup-from-recall)

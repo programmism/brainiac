@@ -85,7 +85,12 @@ returned with chunks and edges. For compatibility, MCP always returns `evidence:
 
 Each recalled node includes a `reason` of `mention` (name or alias in the query) or `semantic`
 (summary embedding match). Semantic results include cosine `distance`, including zero. A node
-matched through both paths is admitted as a mention.
+matched through both paths keeps the mention record and receives rank credit from both lists.
+
+Recall fuses the ranked mention and eligible summary lists by node ID. Each list contributes
+`1 / (60 + rank)` per node, with ranks starting at 1. Equal scores keep first encounter order,
+with the mention list read first. The eight-node cap applies after fusion, and edges are
+traversed in the resulting order.
 
 MCP `recall` and `get_node` return endpoint projects and stored lifecycle statuses alongside each
 edge's names and own status. `from_project` and `to_project` are empty for global entities. A current

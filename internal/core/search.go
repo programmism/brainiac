@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -54,10 +53,6 @@ func (c *Core) Search(ctx context.Context, query string, k int, project string, 
 	return hits, err
 }
 
-// rrfK is the reciprocal-rank-fusion constant (the standard 60): a larger value
-// flattens the contribution of top ranks, blending the two lists more evenly.
-const rrfK = 60
-
 // hybridSearch fuses dense vector search with lexical full-text search over chunks
 // via reciprocal-rank fusion (#211), so exact-token queries (error codes, IDs,
 // config keys) that dense vectors miss are still surfaced. It embeds nothing — the
@@ -91,7 +86,7 @@ func (c *Core) hybridSearch(ctx context.Context, emb []float32, query string, k 
 	}
 	// Fuse the two arms over the whole pool, collapse near-duplicate chunks so
 	// redundancy doesn't eat the k budget (#217), optionally rerank, then cut to k.
-	fused := collapseNearDuplicates(rrfFuse(dense, lexical, pool))
+	fused := collapseNearDuplicates(fuseChunkRanks(dense, lexical, pool))
 	if c.reranker != nil {
 		fused, err = c.reranker.Rerank(ctx, query, fused)
 		if err != nil {
@@ -165,40 +160,12 @@ func jaccard(a, b map[string]struct{}) float64 {
 	return float64(inter) / float64(union)
 }
 
-// rrfFuse merges two ranked chunk lists by reciprocal-rank fusion and returns the
-// top k. A chunk in both arms accumulates both contributions and uses the dense
-// hit's record.
-func rrfFuse(dense, lexical []model.ChunkHit, k int) []model.ChunkHit {
-	score := make(map[string]float64)
-	rec := make(map[string]model.ChunkHit)
-	order := make([]string, 0, len(dense)+len(lexical))
-	add := func(list []model.ChunkHit) {
-		for rank, h := range list {
-			if _, seen := score[h.ID]; !seen {
-				order = append(order, h.ID)
-			}
-			score[h.ID] += 1.0 / float64(rrfK+rank+1)
-			if _, ok := rec[h.ID]; !ok {
-				rec[h.ID] = h // first writer wins; dense is added first
-			}
-		}
-	}
-	add(dense)
-	add(lexical)
-	// Freshness prior (#218): a small recency bonus nudges up-to-date content above
-	// stale content on near-ties, without overriding a clearly-more-relevant hit.
-	for id := range score {
-		score[id] += freshnessBonus(rec[id].SourceModifiedAt)
-	}
-	sort.SliceStable(order, func(i, j int) bool { return score[order[i]] > score[order[j]] })
-	if len(order) > k {
-		order = order[:k]
-	}
-	out := make([]model.ChunkHit, 0, len(order))
-	for _, id := range order {
-		out = append(out, rec[id])
-	}
-	return out
+// fuseChunkRanks keeps the dense record when both lanes match and applies the
+// chunk freshness prior (#218) after adding their rank contributions.
+func fuseChunkRanks(dense, lexical []model.ChunkHit, k int) []model.ChunkHit {
+	return rrfFuse(k, func(h model.ChunkHit) string { return h.ID }, func(h model.ChunkHit) float64 {
+		return freshnessBonus(h.SourceModifiedAt)
+	}, dense, lexical)
 }
 
 // freshnessWeight is the max recency bonus; ~a third of one RRF rank step
