@@ -43,12 +43,13 @@ func UpdateNodeScope(ctx context.Context, db DBTX, id string, disc map[string]st
 // separately). Scoping keeps same-named entities in different projects from being
 // flagged as duplicates of each other (#117).
 func FindNodesByNormalizedName(ctx context.Context, db DBTX, name string, scope ScopeFilter) ([]model.Node, error) {
+	const normArg = `regexp_replace(lower($1), ` + nonAlnumPattern + `, '', 'g')`
 	rows, err := db.Query(ctx, `
 		SELECT `+nodeCols+`
 		FROM nodes
 		WHERE status = 'current'
 		  AND (cardinality($2::text[]) = 0 OR scope_key = ANY($2::text[]))
-		  AND regexp_replace(lower(canonical_name), '[^a-z0-9]', '', 'g') = regexp_replace(lower($1), '[^a-z0-9]', '', 'g')
+		  AND `+normArg+` <> '' AND `+normExpr+` = `+normArg+`
 		  AND canonical_name <> $1`, name, scope.arg())
 	if err != nil {
 		return nil, err

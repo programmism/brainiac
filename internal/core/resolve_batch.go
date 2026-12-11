@@ -3,19 +3,20 @@ package core
 import (
 	"context"
 	"strings"
+	"unicode"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
 )
 
-// normIdent mirrors the SQL normExpr (store/consolidation.go): lowercase, then drop
-// every non-alphanumeric rune, so "Order Service", "order-service", and
+// normIdent is the Go counterpart to SQL normExpr (store/consolidation.go):
+// lowercase and keep Unicode letters and digits, so "Order Service", "order-service", and
 // "OrderService" collapse to one identity key. Kept in sync with normExpr so the
 // batch resolver and the review-time merge proposer agree on identity.
 func normIdent(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(s) {
-		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			b.WriteRune(r)
 		}
 	}

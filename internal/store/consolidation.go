@@ -6,8 +6,9 @@ import (
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// normExpr normalizes a name for dedup: lowercase, strip non-alphanumerics.
-const normExpr = `regexp_replace(lower(canonical_name), '[^a-z0-9]', '', 'g')`
+// Name dedup keeps letters and digits recognized by the database locale.
+const nonAlnumPattern = `'[^[:alnum:]]'`
+const normExpr = `regexp_replace(lower(canonical_name), ` + nonAlnumPattern + `, '', 'g')`
 
 // ProposeNodeSplits returns ids of current nodes whose current edges contradict —
 // the same (from, type) points at two or more different targets. That is a signal
@@ -139,7 +140,8 @@ func ProposeNodeMerges(ctx context.Context, db DBTX) ([][]model.Node, error) {
 		SELECT `+nodeCols+`, scope_key, `+normExpr+` AS norm
 		FROM nodes
 		WHERE status = 'current' AND (scope_key, `+normExpr+`) IN (
-			SELECT scope_key, `+normExpr+` FROM nodes WHERE status = 'current' GROUP BY scope_key, `+normExpr+` HAVING count(*) > 1
+			SELECT scope_key, `+normExpr+` FROM nodes WHERE status = 'current' AND `+normExpr+` <> ''
+			GROUP BY scope_key, `+normExpr+` HAVING count(*) > 1
 		)
 		ORDER BY scope_key, norm, created_at`)
 	if err != nil {

@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -157,13 +158,37 @@ func TestOperatorToolsRoundTrip(t *testing.T) {
 		t.Fatal("edge_status should reject an unknown action")
 	}
 
-	// Merge folds a duplicate into the kept entity.
-	dup := callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": "Payment Gateway"})
-	keep := callTool[getNodeOut](ctx, t, cs, "get_node", map[string]any{"name": "PaymentGateway"})
-	callTool[okOut](ctx, t, cs, "merge", map[string]any{"keep_id": keep.Node.ID, "drop_id": dup.NodeID})
+	// Unrelated Cyrillic names and names with empty keys must not collide.
+	remember := func(name string) rememberOut {
+		return callTool[rememberOut](ctx, t, cs, "remember", map[string]any{"canonical_name": name})
+	}
+	keep := remember("СинийШар")
+	for _, name := range []string{"Зелёный куб", "!!!", "???"} {
+		if got := remember(name); len(got.Duplicates) != 0 {
+			t.Fatalf("remember %q: unexpected duplicates %+v", name, got.Duplicates)
+		}
+	}
+	dup := callTool[struct {
+		NodeID     string `json:"node_id"`
+		Duplicates []struct {
+			NodeID string `json:"node_id"`
+			Reason string `json:"reason"`
+		} `json:"duplicates"`
+	}](ctx, t, cs, "remember", map[string]any{"canonical_name": "СИНИЙ-ШАР"})
+	if len(dup.Duplicates) != 1 || dup.Duplicates[0].NodeID != keep.NodeID || dup.Duplicates[0].Reason != "normalized-name" {
+		t.Fatalf("remember reported %+v, want a normalized-name duplicate with ID %s", dup.Duplicates, keep.NodeID)
+	}
+	groups := callTool[consolidateOut](ctx, t, cs, "consolidate", map[string]any{}).MergeGroups
+	if len(groups) != 1 || len(groups[0]) != 2 ||
+		!slices.ContainsFunc(groups[0], func(n nodeRefDTO) bool { return n.ID == keep.NodeID }) ||
+		!slices.ContainsFunc(groups[0], func(n nodeRefDTO) bool { return n.ID == dup.NodeID }) {
+		t.Fatalf("consolidate groups = %+v, want one group with %s and %s", groups, keep.NodeID, dup.NodeID)
+	}
+	// The warning supplies both IDs needed to merge in one call.
+	callTool[okOut](ctx, t, cs, "merge", map[string]any{"keep_id": dup.Duplicates[0].NodeID, "drop_id": dup.NodeID})
 	after := callTool[healthOut](ctx, t, cs, "health", map[string]any{})
-	if after.Nodes != 2 {
-		t.Fatalf("after merge: %d current node(s), want 2", after.Nodes)
+	if after.Nodes != 6 {
+		t.Fatalf("after merge: %d current node(s), want 6", after.Nodes)
 	}
 
 	// Retire keeps the edge as history rather than deleting it.

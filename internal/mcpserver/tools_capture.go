@@ -36,7 +36,9 @@ func rememberTool(c *core.Core) mcp.ToolHandlerFor[rememberIn, rememberOut] {
 		}
 		out := rememberOut{NodeID: r.Node.ID, CanonicalName: r.Node.CanonicalName, Created: r.Created}
 		for _, d := range r.Duplicates {
-			out.Duplicates = append(out.Duplicates, dupDTO{CanonicalName: d.Node.CanonicalName, Reason: d.Reason, Distance: d.Distance})
+			out.Duplicates = append(out.Duplicates, dupDTO{
+				NodeID: d.Node.ID, CanonicalName: d.Node.CanonicalName, Reason: d.Reason, Distance: d.Distance,
+			})
 		}
 		verb := "matched existing"
 		if r.Created {

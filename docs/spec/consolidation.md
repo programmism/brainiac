@@ -25,6 +25,10 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    proximity, **within a single identity scope** (proposals never cross `scope_key`, so same-named entities
    in different projects are never merged, #118); **human confirms** (auto-merge collapses real entities —
    always reversible, alias history kept). Without this the graph fragments into disconnected islands.
+   Exact-name dedup lowercases names and keeps letters and digits. PostgreSQL uses its locale's
+   `[:alnum:]` class, so use a locale that recognizes the scripts in your data. Go's batch resolver
+   uses Unicode letters and digits. An empty normalized key is ignored. MCP `remember` returns each
+   duplicate candidate's `node_id` for review and merge.
 1a. **Split candidates (the mirror of dedup)** — propose **splits** for a node whose current edges contradict
    (same `from`+`type`, different targets): a signal it conflates two entities. The report lists the node with
    its edges; a human routes them with `Split(nodeID, axis, routes)` (CLI `kb split`, `POST /api/split`),

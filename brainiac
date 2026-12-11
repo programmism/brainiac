@@ -158,7 +158,7 @@ conclusion from our discussion, a decision and its rationale, "X works like Y",
 - Prefer consistent, snake_case types so relationships stay comparable and
   contradictions are detectable: entities like `service`, `datastore`, `decision`,
   `constraint`, `team`, `person`; relationships like `writes_to`, `depends_on`,
-  `rejected`, `supersedes`. Reuse an existing type instead of inventing a synonym.
+  `rejected`. Reuse an existing type instead of inventing a synonym. Use `supersede` for replacements.
   (Case and separators are normalized — `writes-to`, `writesTo` fold into
   `writes_to` — but a synonym like `publishes_to` stays a distinct type.)
 - For a document or passage that should be findable verbatim later (e.g. a page
