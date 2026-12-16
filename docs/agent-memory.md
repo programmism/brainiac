@@ -96,6 +96,10 @@ so it names the operation instead:
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
 
+Saving something the memory already holds is not waste: it records a confirmation,
+which is how a fact earns its freshness. Save what you relied on, even when it is
+already there.
+
 `neighbor_queue` lists near pairs nobody has decided about, and `review_pair`
 records the decision: merge, dismiss, contradicts or link. Every one needs a why,
 and no pair is merged for you. State a `confidence` when you link one, low when

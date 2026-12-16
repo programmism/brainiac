@@ -215,7 +215,8 @@ func ProposeNodeMerges(ctx context.Context, db DBTX) ([][]model.Node, error) {
 			scopeKey string
 			norm     string
 		)
-		if err := rows.Scan(&n.ID, &n.CanonicalName, &n.Aliases, &typ, &status, &disc, &summary, &rollup, &n.CreatedAt, &n.LastConfirmedAt, &scopeKey, &norm); err != nil {
+		if err := rows.Scan(&n.ID, &n.CanonicalName, &n.Aliases, &typ, &status, &disc, &summary, &rollup,
+			&n.CreatedAt, &n.LastConfirmedAt, &n.Confirmations, &scopeKey, &norm); err != nil {
 			return nil, err
 		}
 		if typ != nil {

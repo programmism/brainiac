@@ -29,7 +29,7 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
   entities in different projects stay distinct while universal ones accrue globally (#117, §12).
 - **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
-  superseded_at, created_at, asserted_at, confidence, last_confirmed_at`. `confidence` is 0..1 or
+  superseded_at, created_at, asserted_at, confidence, last_confirmed_at, confirmations`. `confidence` is 0..1 or
   NULL when nobody said; it separates a curator's assertion from a machine's suggestion, and a low
   value is what "proposed" means. Its writer is the pair review (§8); every other write leaves it NULL. `asserted_at` is when the claim was
   **made** — `link` defaults it to the write time and a caller may backdate it to a dated source;
@@ -38,6 +38,12 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   matching column on `nodes`) is the **valid-time** stamp — set when the row flips to historical — that lets
   memory be queried *as of* a past date (#200); NULL for current rows and for rows retired before valid-time
   existed.
+
+**Confirmation is restatement.** Saving an entity or a relationship that memory already holds *is* the
+confirmation: `remember` on an existing node, and `link` on an existing edge, each bump
+`last_confirmed_at` and `confirmations`. Asking a writer to confirm by hand is why the column stayed
+empty, and a restatement costs them nothing. A first save asserts, it does not confirm, so a brand-new
+row has zero confirmations and no confirmation time. Rows that predate the count start at zero.
 
 **Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
 memory of *decisions*, not a fact dump.

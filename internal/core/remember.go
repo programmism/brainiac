@@ -91,6 +91,12 @@ func (c *Core) Remember(ctx context.Context, in RememberInput) (*RememberResult,
 			existing.Summary = in.Summary
 			existing.SummaryEmbedding = emb
 		}
+		// Re-remembering something already held IS the confirmation, and this is
+		// where it is written. Asking a writer to confirm by hand was the reason
+		// the column stayed empty; a restatement costs them nothing.
+		if err := store.ConfirmNode(ctx, c.pool, existing); err != nil {
+			return nil, fmt.Errorf("confirm node: %w", err)
+		}
 		c.audit(ctx, "remember", existing.CanonicalName, existing.Discriminators["project"])
 		return &RememberResult{Node: existing, Created: false}, nil
 	}

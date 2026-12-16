@@ -47,7 +47,8 @@ func InsertEdge(ctx context.Context, db DBTX, e *model.Edge) error {
 		              source_locator = EXCLUDED.source_locator, author = EXCLUDED.author,
 		              asserted_at = COALESCE($10, edges.asserted_at),
 		              confidence = COALESCE($11, edges.confidence),
-		              last_confirmed_at = now()
+		              last_confirmed_at = now(),
+		              confirmations = edges.confirmations + 1
 		RETURNING id, created_at, asserted_at, confidence`,
 		e.FromID, e.ToID, e.Type, nullStr(storedWhy), nullStr(e.SourceURI), locator, nullStr(e.Author), string(status), trust, assertedAt, e.Confidence,
 	).Scan(&e.ID, &e.CreatedAt, &e.AssertedAt, &e.Confidence)

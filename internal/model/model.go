@@ -90,9 +90,13 @@ type Node struct {
 	NameEmbedding []float32 `json:"-"`
 	// Rollup is a curated "current state of X" synthesis over a hub node's detailed
 	// edge history (#198). Descriptive prose, not identity — never affects dedup.
-	Rollup          string     `json:"rollup,omitempty"`
-	Status          Status     `json:"status"`
-	CreatedAt       time.Time  `json:"created_at"`
+	Rollup    string    `json:"rollup,omitempty"`
+	Status    Status    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
+	// Confirmations counts how many times a writer restated this after it was
+	// first saved. Zero means nobody has, which is also every row from before
+	// the count existed.
+	Confirmations   int        `json:"confirmations"`
 	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
 }
 
@@ -178,7 +182,10 @@ type Edge struct {
 	// Confidence is how sure the writer is, 0..1, or nil when nobody said. It
 	// separates a curator's assertion from a machine's suggestion; a low value
 	// is what "proposed" means.
-	Confidence      *float64   `json:"confidence,omitempty"`
+	Confidence *float64 `json:"confidence,omitempty"`
+	// Confirmations counts how many times a writer restated this relationship
+	// after it was first recorded. Zero means nobody has.
+	Confirmations   int        `json:"confirmations"`
 	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
 	// Trust is TrustUntrusted for an edge the extractor derived from untrusted
 	// chunk text (#367) — surfaced on recall so a client treats the relationship as
