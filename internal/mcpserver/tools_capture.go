@@ -5,6 +5,7 @@ package mcpserver
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -50,8 +51,13 @@ func rememberTool(c *core.Core) mcp.ToolHandlerFor[rememberIn, rememberOut] {
 
 func linkTool(c *core.Core) mcp.ToolHandlerFor[linkIn, linkOut] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in linkIn) (*mcp.CallToolResult, linkOut, error) {
+		assertedAt, err := parseAssertedAt(in.AssertedAt)
+		if err != nil {
+			return nil, linkOut{}, err
+		}
 		edge, err := c.Link(ctx, core.LinkInput{
 			From: in.From, Type: in.Type, To: in.To, Why: in.Why, SourceURI: in.SourceURI, Author: in.Author,
+			AssertedAt:     assertedAt,
 			Discriminators: core.Discriminators(in.Project, in.Discriminators),
 		})
 		if err != nil {
@@ -101,10 +107,32 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		for _, e := range res.Edges {
 			out.Edges = append(out.Edges, toEdgeDTO(e))
 		}
+		for _, r := range res.RelatedEntities {
+			out.RelatedEntities = append(out.RelatedEntities, relatedEntityDTO{
+				NodeID: r.NodeID, Name: r.Name, Distance: r.Distance,
+				NearNodeID: r.NearNodeID, NearName: r.NearName,
+			})
+		}
 		summary := fmt.Sprintf("recall: %d chunk(s), %d node(s), %d edge(s)", len(out.Chunks), len(out.Nodes), len(out.Edges))
+		if len(out.RelatedEntities) > 0 {
+			summary += fmt.Sprintf(", %d unrecorded hint(s)", len(out.RelatedEntities))
+		}
 		if out.ScopeFallback {
 			summary += fmt.Sprintf(" — no results in %s; showing global memory", out.Scope)
 		}
 		return text(summary), out, nil
 	}
+}
+
+// parseAssertedAt accepts RFC 3339 or nothing; anything else is rejected rather
+// than silently recorded as now, which would backdate nothing and lie about it.
+func parseAssertedAt(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("asserted_at must be RFC 3339: %w", err)
+	}
+	return t, nil
 }

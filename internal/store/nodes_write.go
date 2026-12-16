@@ -124,3 +124,19 @@ func FindCurrentNodesByName(ctx context.Context, db DBTX, name string, asOf *tim
 	}
 	return nodes, rows.Err()
 }
+
+// ConfirmNode records that a writer restated an entity already in memory. That
+// restatement is the confirmation: it costs the writer nothing extra and it is
+// the only freshness signal that arrives on its own. A caller asking for a
+// confirmation of a node that is gone is not an error — there is simply nothing
+// to confirm.
+func ConfirmNode(ctx context.Context, db DBTX, n *model.Node) error {
+	err := db.QueryRow(ctx, `
+		UPDATE nodes SET last_confirmed_at = now(), confirmations = confirmations + 1
+		WHERE id = $1 AND status = 'current'
+		RETURNING last_confirmed_at, confirmations`, n.ID).Scan(&n.LastConfirmedAt, &n.Confirmations)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	return err
+}

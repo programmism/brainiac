@@ -27,6 +27,7 @@ type Config struct {
 	Retrieval     RetrievalConfig     `yaml:"retrieval"`
 	Index         IndexConfig         `yaml:"index"`
 	Tiering       TieringConfig       `yaml:"tiering"`
+	Curate        CurateConfig        `yaml:"curate,omitempty"`
 	Retention     RetentionConfig     `yaml:"retention"`
 	OCR           OCRConfig           `yaml:"ocr"`
 	// Principals is the opt-in Layer 2 hard-isolation roster (#120). Empty =

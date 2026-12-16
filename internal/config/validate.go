@@ -54,6 +54,7 @@ func (c *Config) Validate() error {
 	}{
 		{"retrieval.max_chunk_distance", c.Retrieval.MaxChunkDistance},
 		{"retrieval.max_node_distance", c.Retrieval.MaxNodeDistance},
+		{"retrieval.related_entities_max_distance", c.Retrieval.RelatedEntitiesMaxDistance},
 	} {
 		if d.val < 0 || d.val > 2 {
 			return fmt.Errorf("%s must be within [0, 2] (cosine distance), got %g", d.name, d.val)

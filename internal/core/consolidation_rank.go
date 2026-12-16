@@ -34,24 +34,36 @@ func rankMergeGroups(exact [][]model.Node, semantic []store.SemanticMergeCandida
 	return exact
 }
 
-func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []string) {
+func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []store.SplitRow) {
 	type relation struct{ from, kind string }
 	byRelation := make(map[relation]int)
-	bySource := make(map[string]int)
 	for _, conflict := range conflicts {
+		if conflict.Reason == store.ConflictAsserted {
+			continue // one edge, not a pair, so it says nothing about fan-out
+		}
 		byRelation[relation{conflict.FromID, conflict.Type}]++
-		bySource[conflict.FromID]++
 	}
-	// An isolated pair is easier to adjudicate than all pairs of a large fan-out.
+	// Asserted conflicts come first — they are somebody's statement, not an
+	// inference. Within each kind, an isolated pair is easier to adjudicate
+	// than all pairs of a large fan-out.
+	asserted := func(c store.ConflictRow) int {
+		if c.Reason == store.ConflictAsserted {
+			return 0
+		}
+		return 1
+	}
 	slices.SortFunc(conflicts, func(a, b store.ConflictRow) int {
 		return cmp.Or(
+			cmp.Compare(asserted(a), asserted(b)),
 			cmp.Compare(byRelation[relation{a.FromID, a.Type}], byRelation[relation{b.FromID, b.Type}]),
 			cmp.Compare(a.EdgeA, b.EdgeA), cmp.Compare(a.EdgeB, b.EdgeB),
 		)
 	})
-	// For splits, a node implicated in more pairs is the more consequential review.
-	slices.SortFunc(splits, func(a, b string) int {
-		return cmp.Or(cmp.Compare(bySource[b], bySource[a]), cmp.Compare(a, b))
+	// For splits, a node implicated in more pairs is the more consequential
+	// review. The count comes with the candidate: conflict detection reports a
+	// much narrower set, so borrowing its tally would rank most splits as zero.
+	slices.SortFunc(splits, func(a, b store.SplitRow) int {
+		return cmp.Or(cmp.Compare(b.Pairs, a.Pairs), cmp.Compare(a.NodeID, b.NodeID))
 	})
 }
 
@@ -82,5 +94,14 @@ func rankOrphans(nodes []model.Node) {
 func rankRollups(rollups []store.RollupCandidate) {
 	slices.SortFunc(rollups, func(a, b store.RollupCandidate) int {
 		return cmp.Or(cmp.Compare(b.EdgeCount, a.EdgeCount), cmp.Compare(a.NodeID, b.NodeID))
+	})
+}
+
+// rankByFreshness puts the least fresh first. The query already orders by the
+// score; sorting here keeps ranking in the core, where it belongs, and makes
+// the tie-break explicit.
+func rankByFreshness(edges []store.EdgeFreshness) {
+	slices.SortFunc(edges, func(a, b store.EdgeFreshness) int {
+		return cmp.Or(cmp.Compare(a.Freshness, b.Freshness), cmp.Compare(a.ID, b.ID))
 	})
 }

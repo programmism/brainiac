@@ -18,6 +18,12 @@ type CaptureInput struct {
 // Capture records optional endpoint summaries and links the endpoints. The
 // sub-operations retain their audit entries if a later step fails.
 func (c *Core) Capture(ctx context.Context, in CaptureInput) (*model.Edge, error) {
+	// Check the verb before remembering anything: the endpoint summaries are
+	// written first, so leaving this to Link would refuse the edge and still
+	// leave two nodes behind.
+	if op, reserved := ReservedRelationOp(in.Type); reserved {
+		return nil, ErrReservedRelation{Type: in.Type, Op: op}
+	}
 	for _, endpoint := range []struct{ name, summary string }{
 		{in.From, in.FromSummary},
 		{in.To, in.ToSummary},

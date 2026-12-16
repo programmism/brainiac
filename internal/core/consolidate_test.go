@@ -38,13 +38,14 @@ func TestConsolidationOrphanAndAgingSweeps(t *testing.T) {
 		t.Errorf("linked nodes must not be orphans: %v", orphanNames)
 	}
 
-	// Aging sweep: fresh edge is not aging yet.
+	// Freshness sweep: a claim just made has not faded.
 	if len(rep.Aging) != 0 {
-		t.Errorf("a just-created edge must not be aging: %d", len(rep.Aging))
+		t.Errorf("a just-asserted edge must not be up for review: %d", len(rep.Aging))
 	}
 
-	// Age the edge past EdgeStaleAge (never-confirmed → COALESCE falls to created_at).
-	if _, err := pool.Exec(ctx, "UPDATE edges SET created_at = now() - interval '365 days', last_confirmed_at = NULL"); err != nil {
+	// Age the claim itself. Freshness counts from when it was asserted or last
+	// confirmed, not from when the row was written, so that is what moves.
+	if _, err := pool.Exec(ctx, "UPDATE edges SET asserted_at = now() - interval '365 days', last_confirmed_at = NULL"); err != nil {
 		t.Fatalf("age edge: %v", err)
 	}
 	rep2, err := c.Consolidate(ctx, false)
@@ -52,7 +53,7 @@ func TestConsolidationOrphanAndAgingSweeps(t *testing.T) {
 		t.Fatalf("consolidate 2: %v", err)
 	}
 	if len(rep2.Aging) != 1 {
-		t.Fatalf("the aged edge should surface in Aging: %d", len(rep2.Aging))
+		t.Fatalf("the faded edge should surface for review: %d", len(rep2.Aging))
 	}
 }
 
@@ -78,15 +79,15 @@ func TestConsolidationFlow(t *testing.T) {
 		t.Fatalf("merge groups = %+v", merges)
 	}
 
-	// Conflict: same source + type, two targets.
-	mustLink(ctx, t, c, "OrderService", "writes_to", "Kafka")
-	mustLink(ctx, t, c, "OrderService", "writes_to", "RabbitMQ")
+	// Conflict: a one-target relationship with two targets.
+	mustLink(ctx, t, c, "OrderService", "part_of", "Kafka")
+	mustLink(ctx, t, c, "OrderService", "part_of", "RabbitMQ")
 	report, err := c.Consolidate(ctx, true)
 	if err != nil {
 		t.Fatalf("consolidate: %v", err)
 	}
-	if !hasConflict(report.Conflicts, "OrderService", "writes_to") {
-		t.Errorf("expected writes_to conflict: %+v", report.Conflicts)
+	if !hasConflict(report.Conflicts, "OrderService", "part_of") {
+		t.Errorf("expected part_of conflict: %+v", report.Conflicts)
 	}
 
 	// Rollup: give the node ≥ RollupMinEdges edges.

@@ -16,9 +16,10 @@ func TestRetireEdgeResolvesConflict(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
-	// Two current edges, same from+type, different targets → a conflict.
-	mustLink(ctx, t, c, "PaymentService", "charges_via", "Stripe")
-	mustLink(ctx, t, c, "PaymentService", "charges_via", "Adyen")
+	// Two current edges of a one-target relationship, different targets → a
+	// conflict. Many-target types are not paired: see TestConflictsNeedAnArity.
+	mustLink(ctx, t, c, "PaymentService", "part_of", "Checkout")
+	mustLink(ctx, t, c, "PaymentService", "part_of", "Billing")
 
 	rep, err := c.Consolidate(ctx, true)
 	if err != nil {
@@ -26,12 +27,12 @@ func TestRetireEdgeResolvesConflict(t *testing.T) {
 	}
 	var conf *Conflict
 	for i := range rep.Conflicts {
-		if rep.Conflicts[i].From == "PaymentService" && rep.Conflicts[i].Type == "charges_via" {
+		if rep.Conflicts[i].From == "PaymentService" && rep.Conflicts[i].Type == "part_of" {
 			conf = &rep.Conflicts[i]
 		}
 	}
 	if conf == nil {
-		t.Fatalf("expected a charges_via conflict: %+v", rep.Conflicts)
+		t.Fatalf("expected a part_of conflict: %+v", rep.Conflicts)
 	}
 	if conf.EdgeA == "" || conf.EdgeB == "" {
 		t.Fatalf("conflict must carry both edge ids: %+v", conf)
@@ -45,7 +46,7 @@ func TestRetireEdgeResolvesConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("re-consolidate: %v", err)
 	}
-	if hasConflict(rep2.Conflicts, "PaymentService", "charges_via") {
+	if hasConflict(rep2.Conflicts, "PaymentService", "part_of") {
 		t.Fatalf("conflict should be gone after retire: %+v", rep2.Conflicts)
 	}
 
@@ -94,22 +95,22 @@ func TestTypeNormalizationEnablesConflictDetection(t *testing.T) {
 	// Same relationship intent written two different ways (#156): without
 	// normalization these would be distinct types and the contradiction would
 	// slip past conflict detection.
-	e1, err := c.Link(ctx, LinkInput{From: "Billing", Type: "writes-to", To: "Kafka", Why: "x"})
+	e1, err := c.Link(ctx, LinkInput{From: "Billing", Type: "part-of", To: "Platform", Why: "x"})
 	if err != nil {
 		t.Fatalf("link 1: %v", err)
 	}
-	if _, err := c.Link(ctx, LinkInput{From: "Billing", Type: "writesTo", To: "RabbitMQ", Why: "x"}); err != nil {
+	if _, err := c.Link(ctx, LinkInput{From: "Billing", Type: "partOf", To: "Finance", Why: "x"}); err != nil {
 		t.Fatalf("link 2: %v", err)
 	}
-	if e1.Type != "writes_to" {
-		t.Fatalf("edge type = %q, want normalized writes_to", e1.Type)
+	if e1.Type != "part_of" {
+		t.Fatalf("edge type = %q, want normalized part_of", e1.Type)
 	}
 
 	rep, err := c.Consolidate(ctx, true)
 	if err != nil {
 		t.Fatalf("consolidate: %v", err)
 	}
-	if !hasConflict(rep.Conflicts, "Billing", "writes_to") {
+	if !hasConflict(rep.Conflicts, "Billing", "part_of") {
 		t.Fatalf("normalized types should surface the conflict: %+v", rep.Conflicts)
 	}
 }

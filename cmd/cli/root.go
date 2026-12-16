@@ -64,6 +64,8 @@ func newRootCmd() *cobra.Command {
 		mergeCmd(),
 		splitCmd(),
 		retireEdgeCmd(),
+		pairsCmd(),
+		reviewPairCmd(),
 		confirmCmd(),
 		flagStaleCmd(),
 		evalCmd(),
@@ -166,6 +168,9 @@ func retrievalOption(cfg *config.Config) core.Option {
 		ChunkDistanceGap: cfg.Retrieval.ChunkDistanceGap,
 		MaxNodeDistance:  cfg.Retrieval.MaxNodeDistance,
 		NodeDistanceGap:  cfg.Retrieval.NodeDistanceGap,
+
+		RelatedEntities:    cfg.Retrieval.RelatedEntities,
+		RelatedMaxDistance: cfg.Retrieval.RelatedEntitiesMaxDistance,
 	})
 }
 

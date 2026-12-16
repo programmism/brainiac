@@ -55,9 +55,12 @@ func FlagStale(ctx context.Context, db DBTX, edgeID string) (int64, error) {
 	return tag.RowsAffected(), err
 }
 
-// ConfirmEdge clears the stale flag and refreshes last_confirmed_at.
+// ConfirmEdge clears the stale flag, refreshes last_confirmed_at and counts the
+// confirmation. Somebody saying "still true" is the strongest restatement there
+// is, so it counts like any other — and stretches the claim's half-life.
 func ConfirmEdge(ctx context.Context, db DBTX, edgeID string) (int64, error) {
-	tag, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = false, last_confirmed_at = now() WHERE id = $1`, edgeID)
+	tag, err := db.Exec(ctx, `UPDATE edges SET flagged_stale = false, last_confirmed_at = now(),
+		confirmations = confirmations + 1 WHERE id = $1`, edgeID)
 	return tag.RowsAffected(), err
 }
 

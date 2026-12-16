@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -62,7 +63,7 @@ func rememberCmd() *cobra.Command {
 }
 
 func linkCmd() *cobra.Command {
-	var from, typ, to, why, source, author, project string
+	var from, typ, to, why, source, author, project, assertedFlag string
 	var discs []string
 	cmd := &cobra.Command{
 		Use:   "link",
@@ -79,8 +80,15 @@ func linkCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var assertedAt time.Time
+			if assertedFlag != "" {
+				if assertedAt, err = time.Parse(time.RFC3339, assertedFlag); err != nil {
+					return fmt.Errorf("--asserted-at must be RFC 3339: %w", err)
+				}
+			}
 			edge, err := buildCore(cfg, pool).Link(ctx, core.LinkInput{
 				From: from, Type: typ, To: to, Why: why, SourceURI: source, Author: author,
+				AssertedAt:     assertedAt,
 				Discriminators: core.Discriminators(project, disc),
 			})
 			if err != nil {
@@ -91,11 +99,12 @@ func linkCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&from, "from", "", "source entity canonical name")
-	cmd.Flags().StringVar(&typ, "type", "", "relationship type (writes_to, depends_on, ...)")
+	cmd.Flags().StringVar(&typ, "type", "", "relationship type (writes_to, depends_on, part_of, ...; any other type is accepted)")
 	cmd.Flags().StringVar(&to, "to", "", "target entity canonical name")
 	cmd.Flags().StringVar(&why, "why", "", "the rationale")
 	cmd.Flags().StringVar(&source, "source", "", "provenance URI")
 	cmd.Flags().StringVar(&author, "author", "", "who recorded this")
+	cmd.Flags().StringVar(&assertedFlag, "asserted-at", "", "when the claim was made (RFC 3339); defaults to now")
 	cmd.Flags().StringVar(&project, "project", "", "project both endpoints belong to (scopes identity; omit for global)")
 	cmd.Flags().StringArrayVar(&discs, "disc", nil, "extra identity axis key=value (repeatable, e.g. --disc env=prod)")
 	_ = cmd.MarkFlagRequired("from")

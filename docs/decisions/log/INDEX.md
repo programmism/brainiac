@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-16` [`link` refuses the verbs that name an operation](clients.md#2026-12-16--link-refuses-the-verbs-that-name-an-operation)
 - `2026-12-11` [Keep agent memory writes linked](clients.md#2026-12-11--keep-agent-memory-writes-linked)
 - `2026-12-06` [Content lint for machine- and account-specific values (#463)](clients.md#2026-12-06--content-lint-for-machine--and-account-specific-values-463)
 - `2026-12-05` [Every file under the cap: the allow-list is down to the WebUI bundle (#454)](clients.md#2026-12-05--every-file-under-the-cap-the-allow-list-is-down-to-the-webui-bundle-454)
@@ -26,24 +27,30 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [The librarian runs on a timer, and still decides nothing](consolidation.md#2026-12-16--the-librarian-runs-on-a-timer-and-still-decides-nothing)
+- `2026-12-16` [Freshness decays; it does not expire at 180 days](consolidation.md#2026-12-16--freshness-decays-it-does-not-expire-at-180-days)
+- `2026-12-16` [Pair review, and where `confidence` comes from](consolidation.md#2026-12-16--pair-review-and-where-confidence-comes-from)
+- `2026-12-16` [One nearest-neighbour computation, two consumers](consolidation.md#2026-12-16--one-nearest-neighbour-computation-two-consumers)
+- `2026-12-16` [A conflict needs an arity or an assertion](consolidation.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)
+- `2026-12-16` [One relationship registry, with declared inverses](consolidation.md#2026-12-16--one-relationship-registry-with-declared-inverses)
 - `2026-12-11` [Rank and page the consolidation queue](consolidation.md#2026-12-11--rank-and-page-the-consolidation-queue)
 - `2026-12-11` [Report duplicates across project scopes](consolidation.md#2026-12-11--report-duplicates-across-project-scopes)
 - `2026-12-11` [Keep non-ASCII letters in dedup keys](consolidation.md#2026-12-11--keep-non-ascii-letters-in-dedup-keys)
-- `2026-07-18` [Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,](consolidation.md#2026-07-18--async-batch-extraction-infrastructure-separable-submitpoll--job-ledger-383-part-1)
-- `2026-07-17` [Orphan + age-based staleness sweeps in Consolidate (#263, observability P2)](consolidation.md#2026-07-17--orphan--age-based-staleness-sweeps-in-consolidate-263-observability-p2)
-- `2026-07-15` [Rollups: "current state of X" on hub nodes (#198)](consolidation.md#2026-07-15--rollups-current-state-of-x-on-hub-nodes-198)
-- `2026-07-08` [Pluggable local-LLM extractor (#164): made the `Extractor` seam real. An optional](consolidation.md#2026-07-08--pluggable-local-llm-extractor-164-made-the-extractor-seam-real-an-optional)
-- `2026-07-07` [Consolidate tab inline help (#153): the WebUI consolidation queue rendered five](consolidation.md#2026-07-07--consolidate-tab-inline-help-153-the-webui-consolidation-queue-rendered-five)
-- `2026-07-07` [Actionable graph conflicts (#148): `FindConflicts` already detected contradictions](consolidation.md#2026-07-07--actionable-graph-conflicts-148-findconflicts-already-detected-contradictions)
-- `2026-07-07` [Recency-based staleness detection (#147): SYSTEM.md §8.3 specified the only *automatic*](consolidation.md#2026-07-07--recency-based-staleness-detection-147-systemmd-83-specified-the-only-automatic)
-- `2026-07-04` [Tangled-node split + detector (#127): the mirror of merge, completing reactive](consolidation.md#2026-07-04--tangled-node-split--detector-127-the-mirror-of-merge-completing-reactive)
-- `2026-07-03` [Reactive disambiguation (#126): new op `Disambiguate(nodeID, axes)` (MCP tool +](consolidation.md#2026-07-03--reactive-disambiguation-126-new-op-disambiguatenodeid-axes-mcp-tool-)
-- `2026-07-03` [Generic discriminators (#125): capture accepts arbitrary identity axes, not just](consolidation.md#2026-07-03--generic-discriminators-125-capture-accepts-arbitrary-identity-axes-not-just)
-- `2026-07-02` [Consolidate respects identity scope (#118, part of #113): `ProposeNodeMerges` now groups](consolidation.md#2026-07-02--consolidate-respects-identity-scope-118-part-of-113-proposenodemerges-now-groups)
-- `2026-07-02` [Scoped node identity (#117, part of #113): a node's identity is now `canonical_name` +](consolidation.md#2026-07-02--scoped-node-identity-117-part-of-113-a-nodes-identity-is-now-canonical_name-)
-- `2026-07-01` [Interactive WebUI consolidation queue (#25): REST gains write endpoints](consolidation.md#2026-07-01--interactive-webui-consolidation-queue-25-rest-gains-write-endpoints)
-- `2026-07-01` [CLI consolidate (#35): `kb consolidate` prints the librarian report (merge groups /](consolidation.md#2026-07-01--cli-consolidate-35-kb-consolidate-prints-the-librarian-report-merge-groups-)
-- `2026-07-01` [M3 started. Consolidation core (#23/#24): migration 0002 adds `edges.flagged_stale`.](consolidation.md#2026-07-01--m3-started-consolidation-core-2324-migration-0002-adds-edgesflagged_stale)
+- `2026-07-18` [Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,](consolidation-2.md#2026-07-18--async-batch-extraction-infrastructure-separable-submitpoll--job-ledger-383-part-1)
+- `2026-07-17` [Orphan + age-based staleness sweeps in Consolidate (#263, observability P2)](consolidation-2.md#2026-07-17--orphan--age-based-staleness-sweeps-in-consolidate-263-observability-p2)
+- `2026-07-15` [Rollups: "current state of X" on hub nodes (#198)](consolidation-2.md#2026-07-15--rollups-current-state-of-x-on-hub-nodes-198)
+- `2026-07-08` [Pluggable local-LLM extractor (#164): made the `Extractor` seam real. An optional](consolidation-2.md#2026-07-08--pluggable-local-llm-extractor-164-made-the-extractor-seam-real-an-optional)
+- `2026-07-07` [Consolidate tab inline help (#153): the WebUI consolidation queue rendered five](consolidation-2.md#2026-07-07--consolidate-tab-inline-help-153-the-webui-consolidation-queue-rendered-five)
+- `2026-07-07` [Actionable graph conflicts (#148): `FindConflicts` already detected contradictions](consolidation-2.md#2026-07-07--actionable-graph-conflicts-148-findconflicts-already-detected-contradictions)
+- `2026-07-07` [Recency-based staleness detection (#147): SYSTEM.md §8.3 specified the only *automatic*](consolidation-2.md#2026-07-07--recency-based-staleness-detection-147-systemmd-83-specified-the-only-automatic)
+- `2026-07-04` [Tangled-node split + detector (#127): the mirror of merge, completing reactive](consolidation-2.md#2026-07-04--tangled-node-split--detector-127-the-mirror-of-merge-completing-reactive)
+- `2026-07-03` [Reactive disambiguation (#126): new op `Disambiguate(nodeID, axes)` (MCP tool +](consolidation-2.md#2026-07-03--reactive-disambiguation-126-new-op-disambiguatenodeid-axes-mcp-tool-)
+- `2026-07-03` [Generic discriminators (#125): capture accepts arbitrary identity axes, not just](consolidation-2.md#2026-07-03--generic-discriminators-125-capture-accepts-arbitrary-identity-axes-not-just)
+- `2026-07-02` [Consolidate respects identity scope (#118, part of #113): `ProposeNodeMerges` now groups](consolidation-2.md#2026-07-02--consolidate-respects-identity-scope-118-part-of-113-proposenodemerges-now-groups)
+- `2026-07-02` [Scoped node identity (#117, part of #113): a node's identity is now `canonical_name` +](consolidation-2.md#2026-07-02--scoped-node-identity-117-part-of-113-a-nodes-identity-is-now-canonical_name-)
+- `2026-07-01` [Interactive WebUI consolidation queue (#25): REST gains write endpoints](consolidation-2.md#2026-07-01--interactive-webui-consolidation-queue-25-rest-gains-write-endpoints)
+- `2026-07-01` [CLI consolidate (#35): `kb consolidate` prints the librarian report (merge groups /](consolidation-2.md#2026-07-01--cli-consolidate-35-kb-consolidate-prints-the-librarian-report-merge-groups-)
+- `2026-07-01` [M3 started. Consolidation core (#23/#24): migration 0002 adds `edges.flagged_stale`.](consolidation-2.md#2026-07-01--m3-started-consolidation-core-2324-migration-0002-adds-edgesflagged_stale)
 
 ## Deployment & release
 
@@ -145,6 +152,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-16` [Related entities, in their own section and off by default](retrieval-2.md#2026-12-16--related-entities-in-their-own-section-and-off-by-default)
 - `2026-12-11` [Retrieve nodes by identifier and measure distance separation](retrieval-2.md#2026-12-11--retrieve-nodes-by-identifier-and-measure-distance-separation)
 - `2026-12-11` [Rank recall using node name embeddings](retrieval-2.md#2026-12-11--rank-recall-using-node-name-embeddings)
 - `2026-12-11` [Fuse node retrieval by reciprocal rank](retrieval.md#2026-12-11--fuse-node-retrieval-by-reciprocal-rank)
@@ -203,6 +211,8 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Storage & scale
 
+- `2026-12-16` [A restatement is a confirmation, and it has a writer](storage.md#2026-12-16--a-restatement-is-a-confirmation-and-it-has-a-writer)
+- `2026-12-16` [`asserted_at` on an edge, with its writer](storage.md#2026-12-16--asserted_at-on-an-edge-with-its-writer)
 - `2026-12-10` [Rebuild node vectors from stored summaries](storage.md#2026-12-10--rebuild-node-vectors-from-stored-summaries)
 - `2026-07-19` [Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale](storage.md#2026-07-19--declarative-table-partitioning-rejected-keep-partial-indexes--compaction-418-scale)
 - `2026-07-18` [`kb compact` maintenance command; declarative partitioning deferred (#385, scale P2)](storage.md#2026-07-18--kb-compact-maintenance-command-declarative-partitioning-deferred-385-scale-p2)

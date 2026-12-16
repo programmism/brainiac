@@ -70,6 +70,10 @@ func consolidateCmd() *cobra.Command {
 			}
 			fmt.Fprintf(out, "conflicts (%d — retire the losing edge with `kb retire-edge <id>`):\n", len(rep.Conflicts))
 			for _, c := range rep.Conflicts {
+				if c.EdgeB == "" { // asserted by one edge, so there is no losing pair
+					fmt.Fprintf(out, "  - %s -%s-> %s (%s)  [asserted]\n", c.From, c.Type, c.ToA, c.EdgeA)
+					continue
+				}
 				fmt.Fprintf(out, "  - %s -%s-> %s (%s)  vs  %s (%s)\n", c.From, c.Type, c.ToA, c.EdgeA, c.ToB, c.EdgeB)
 			}
 			fmt.Fprintf(out, "stale edges: %d\n", len(rep.Stale))
@@ -80,9 +84,9 @@ func consolidateCmd() *cobra.Command {
 			for _, r := range rep.Rollups {
 				fmt.Fprintf(out, "  - %s (%d edges)\n", r.Name, r.EdgeCount)
 			}
-			fmt.Fprintf(out, "aging edges (%d — not confirmed in a long time; `kb confirm <id>` or `kb retire-edge <id>`):\n", len(rep.Aging))
+			fmt.Fprintf(out, "faded edges (%d — freshness below the review mark; `kb confirm <id>` or `kb retire-edge <id>`):\n", len(rep.Aging))
 			for _, e := range rep.Aging {
-				fmt.Fprintf(out, "  - %s: -%s-> (edge %s)\n", e.FromID, e.Type, e.ID)
+				fmt.Fprintf(out, "  - %.2f  %s: -%s-> (edge %s)\n", e.Freshness, e.FromID, e.Type, e.ID)
 			}
 			fmt.Fprintf(out, "orphan nodes (%d — no current edges; link or delete):\n", len(rep.Orphans))
 			for _, n := range rep.Orphans {

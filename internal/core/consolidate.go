@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
@@ -16,12 +15,16 @@ const RollupMinEdges = 5
 // EdgeB are the two edge ids (to ToA / ToB) so a client can retire the losing
 // side (#148).
 type Conflict struct {
-	From  string `json:"from"`
-	Type  string `json:"type"`
-	ToA   string `json:"to_a"`
-	ToB   string `json:"to_b"`
+	From string `json:"from"`
+	Type string `json:"type"`
+	ToA  string `json:"to_a"`
+	ToB  string `json:"to_b"`
+	// EdgeB is empty when the conflict is asserted by a single edge.
 	EdgeA string `json:"edge_a"`
 	EdgeB string `json:"edge_b"`
+	// Reason says why this pair is a conflict: store.ConflictOneTarget (the
+	// relationship holds one target) or store.ConflictAsserted (an edge says so).
+	Reason string `json:"reason"`
 }
 
 // SplitCandidate is a node whose edges contradict — a possible conflation of two
@@ -46,8 +49,8 @@ type ConsolidationReport struct {
 	// time-based staleness sweep that catches chat/vanished-source edges the
 	// source-change path never ages out (#263). Orphans: current nodes with no
 	// current edge, candidates for cleanup or a fresh link.
-	Aging   []model.Edge `json:"aging"`
-	Orphans []model.Node `json:"orphans"`
+	Aging   []store.EdgeFreshness `json:"aging"`
+	Orphans []model.Node          `json:"orphans"`
 	// EndpointNames maps a node id to its canonical name for every endpoint of the
 	// edges in Stale, Aging and the split candidates. Edges carry ids only,
 	// and a reviewer — human or agent — cannot judge "confirm or retire?" from an
@@ -55,10 +58,11 @@ type ConsolidationReport struct {
 	EndpointNames map[string]string `json:"endpoint_names,omitempty"`
 }
 
-// EdgeStaleAge is how long an edge may go without confirmation before the
-// time-based sweep flags it for review (#263). A decision unrevisited for this
-// long is worth a human glance even if its source never changed. Review-only.
-const EdgeStaleAge = 180 * 24 * time.Hour
+// StaleFreshness is the freshness below which an edge is worth a human glance:
+// half of what it was when last asserted or confirmed. An observation reaches
+// it after one half-life; a decision, or something restated a few times, takes
+// much longer. Review-only, and a parameter wherever it is used.
+const StaleFreshness = 0.5
 
 // Consolidate runs the librarian pass over the graph (small, not the corpus):
 // merge candidates, conflicts, staleness flags, split, and rollup candidates. It
@@ -94,9 +98,9 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	if err != nil {
 		return nil, fmt.Errorf("find cross-scope duplicates: %w", err)
 	}
-	conflictRows, err := store.FindConflicts(ctx, c.pool)
+	conflictRows, err := c.findConflicts(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("find conflicts: %w", err)
+		return nil, err
 	}
 	stale, err := store.FindStaleEdges(ctx, c.pool)
 	if err != nil {
@@ -106,9 +110,9 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	if err != nil {
 		return nil, fmt.Errorf("find rollups: %w", err)
 	}
-	aging, err := store.FindAgingEdges(ctx, c.pool, time.Now().Add(-EdgeStaleAge))
+	aging, err := c.staleByFreshness(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("find aging edges: %w", err)
+		return nil, err
 	}
 	orphans, err := store.FindOrphanNodes(ctx, c.pool)
 	if err != nil {
@@ -120,7 +124,7 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	}
 	rankConflictsAndSplits(conflictRows, splitIDs)
 	rankStaleEdges(stale)
-	rankStaleEdges(aging)
+	rankByFreshness(aging)
 	rankOrphans(orphans)
 	rankRollups(rollups)
 
@@ -144,17 +148,19 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	conflicts := make([]Conflict, 0, len(conflictRows))
 	for _, r := range conflictRows {
 		conflicts = append(conflicts, Conflict{
-			From:  c.nodeName(ctx, names, r.FromID),
-			Type:  r.Type,
-			ToA:   c.nodeName(ctx, names, r.ToA),
-			ToB:   c.nodeName(ctx, names, r.ToB),
-			EdgeA: r.EdgeA,
-			EdgeB: r.EdgeB,
+			From:   c.nodeName(ctx, names, r.FromID),
+			Type:   r.Type,
+			ToA:    c.nodeName(ctx, names, r.ToA),
+			ToB:    c.nodeName(ctx, names, r.ToB),
+			EdgeA:  r.EdgeA,
+			EdgeB:  r.EdgeB,
+			Reason: r.Reason,
 		})
 	}
 
 	splits := make([]SplitCandidate, 0, len(splitIDs))
-	for _, id := range splitIDs {
+	for _, row := range splitIDs {
+		id := row.NodeID
 		node, err := store.GetNodeByID(ctx, c.pool, id)
 		if err != nil {
 			return nil, fmt.Errorf("load split candidate: %w", err)
@@ -180,7 +186,11 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	// Resolve the endpoints of the flagged edges in one round-trip (the per-id
 	// cache above already holds the conflict and split endpoints).
 	missing := make([]string, 0, 2*(len(stale)+len(aging)))
-	for _, e := range append(append([]model.Edge{}, stale...), aging...) {
+	flagged := append([]model.Edge{}, stale...)
+	for _, f := range aging {
+		flagged = append(flagged, f.Edge)
+	}
+	for _, e := range flagged {
 		for _, id := range []string{e.FromID, e.ToID} {
 			if _, ok := names[id]; !ok {
 				names[id] = ""
@@ -211,6 +221,9 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 
 // nodeName resolves a node id to its canonical name, caching lookups.
 func (c *Core) nodeName(ctx context.Context, cache map[string]string, id string) string {
+	if id == "" {
+		return ""
+	}
 	if name, ok := cache[id]; ok {
 		return name
 	}

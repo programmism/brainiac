@@ -2,6 +2,22 @@
 
 Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
 
+### 2026-12-16 — Related entities, in their own section and off by default
+
+Recall only ever returned what somebody had written down, so an entity nobody had linked was
+unreachable even when the embeddings put it right next to the answer. The bundle can now carry a
+`related_entities` section built from the shared neighbour computation.
+
+It is a separate section and stays one. Merging hints into `edges` would hand a reader a guess in the
+shape of a recorded fact: an edge carries somebody's reason, a hint carries a distance and nothing
+else. The tool schema and the agent instructions both say so, and the section is named in the recall
+summary line so it cannot pass unnoticed.
+
+Off unless a deployment turns it on, with its own cutoff — tighter than the neighbour computation's,
+because a guess printed beside recorded facts has to earn the space. Entities already in the bundle,
+or already joined to it by an edge, are left out: the reader has the fact itself. The section is
+bounded, so it stays a sidebar.
+
 ### 2026-12-11 — Retrieve nodes by identifier and measure distance separation
 
 Use a generated full-text index of identifier phrases in canonical names and aliases. The prefix

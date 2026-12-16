@@ -66,6 +66,9 @@ func (c *Core) ImportNamespace(ctx context.Context, exp *NamespaceExport, target
 		edge := &model.Edge{
 			FromID: from, ToID: to, Type: e.Type, Why: e.Why, SourceURI: e.SourceURI,
 			SourceLocator: e.SourceLocator, Author: e.Author, Status: e.Status,
+			// A restore re-states old claims; without this every one of them
+			// would be stamped as asserted at the moment of the import.
+			AssertedAt: e.AssertedAt,
 		}
 		if err := store.InsertEdge(ctx, c.pool, edge); err != nil {
 			return counts, fmt.Errorf("import edge %s→%s: %w", from, to, err)

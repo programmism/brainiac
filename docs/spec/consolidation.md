@@ -51,8 +51,40 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 > Layer-1 deployment can make those calls over MCP, the same as a person in the WebUI. Destructive
 > operations (erase, namespace deletion, retention sweep) remain CLI-only.
 
-4. **Conflict detection** — surface contradictions (same `from`+`type`, different targets) for human
-   resolution, carrying both edge ids. Node/edge `type` is **normalized on write** (`core.normalizeType`:
+4b. **Nearest neighbours** — `core.Neighbors` is the one place neighbours are computed, with `k` and
+   the distance ceiling as parameters. Reading and curation both call it; neither computes its own, or
+   the two would drift and a reader would see associations no reviewer ever did. Neighbours stay inside
+   the node's identity scope and inside the caller's wall, and a node without a summary embedding has
+   none. `core.NeighborPairs` is the same computation folded to unordered pairs, nearest first. A
+   neighbour is a measurement, never a relationship: an edge carries a reason, a neighbour a number.
+
+5. **Freshness** — in place of a boolean age cutoff. A claim's freshness is 1 when asserted or last
+   confirmed and halves over a half-life that depends on what is claimed: 180 days for an observation
+   about how something behaves (also the default for an undeclared type), 365 for structure — what
+   belongs to what, who owns it — and 730 for a decision, which stands until something replaces it.
+   Each restatement stretches the half-life (`×(1 + log₂(1 + confirmations))`), so an often-repeated
+   claim outlives a one-off. Below `core.StaleFreshness` (0.5) the relationship is listed for review.
+   An age cutoff could say only "older than N": every edge crossed it on the same schedule whatever it
+   claimed, and the whole backlog arrived at once. An undeclared type with no restatements still reaches
+   the mark at exactly that old cutoff — until the vocabulary and the confirmations are there, the gain
+   is the ordering rather than a shorter queue. Half-lives live in the relationship registry (§2),
+   one place, and are read at query time.
+
+4a. **Pair review** — the curation consumer of §8's neighbour computation. `core.NeighborQueue` lists
+   near pairs that no current edge joins and nobody has decided about, nearest first; the cutoff is a
+   parameter and its default **awaits wider validation** — it came off a small sample. Four outcomes:
+   `merge`, `dismiss`, `contradicts`, `link`. Every one requires a `why`: a distance is not a reason to
+   change the graph, and nothing is ever merged automatically — the reviewer names the survivor. Each
+   decision is recorded in `reviewed_pairs`, so a dismissed pair does not come back. A `link` or
+   `contradicts` outcome may state a `confidence`, which is where that column is written.
+
+4. **Conflict detection** — surface contradictions for human resolution, carrying the edge ids and a
+   `reason`. Two kinds: **asserted**, an edge whose type states the disagreement (`contradicts`,
+   `corrects`) and which describes one edge only; and **one target**, two current edges of a
+   relationship declared to hold one target that reach different ones. Types that hold many targets
+   are never paired — two targets there are two facts — and the registry's spelling folds are applied
+   as the queue is read. Asserted conflicts lead the queue, ahead of anything inferred from arity.
+   Node/edge `type` is **normalized on write** (`core.normalizeType`:
    case + separators folded, `writes-to`/`writesTo` → `writes_to`; synonyms untouched — #156) so a
    contradiction written with a different spelling still matches. Resolve by **retiring the losing edge**
    (`RetireEdge` → `status =
@@ -67,10 +99,19 @@ The librarian pass is **mandatory, not optional** — skipping node dedup is the
 **Review order.** Within the merge section, normalized-name groups come first, larger groups first,
 followed by semantic pairs from closest to farthest. The oldest member of a normalized-name group is
 the proposed keeper. Conflict pairs from smaller source/type groups come before larger fan-outs, and
-split candidates with more conflicting pairs come first. Flagged and aging edges go oldest check first
-(last confirmed, or created if never confirmed). Orphans with a summary or rollup come before bare
+split candidates come first when the node has more repeated-type pairs of its own — a count the
+candidate carries, since conflict detection now reports a far narrower set. Flagged edges go oldest check first; faded
+relationships go least fresh first (§5). Orphans with a summary or rollup come before bare
 nodes, newest first within each group. Rollups rank by current edge count, highest first. Stable IDs
 break ties. None of these priorities changes an approval or the age cutoff.
+
+**On a timer.** `CURATE_INTERVAL` runs the librarian pass in the server and logs what it found. It is
+**off by default and proposes only**: a merge, a retirement or a split changes what the memory claims,
+and a timer has no basis for any of those. The one write a pass makes is re-flagging edges whose source
+changed, which records a fact about the source rather than a judgement about the claim. Turning it on
+had to wait for freshness (§5): under a boolean age cutoff the first automatic pass would have emptied
+the accumulated backlog into one unranked queue. The first pass over an unswept corpus is long anyway —
+a backlog to work through, not that day's faults.
 
 **Running it.** `core.Consolidate()` proposes; it never auto-applies. `core.ConsolidatePage()` applies
 the same zero-based offset and limit to each ranked section. The default limit is 10 when paging, with

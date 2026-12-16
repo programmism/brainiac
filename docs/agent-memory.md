@@ -85,7 +85,9 @@ discriminators, summaries, and relationships. Apply `merge` only for confirmed
 duplicates in the same scope. Keep distinct entities separate and flag unclear
 matches for review.
 
-Use the repair that matches the evidence:
+Use the repair that matches the evidence. `link` refuses these verbs — writing
+`replaces` or `same_as` as a plain relationship would record half of what happened,
+so it names the operation instead:
 - `supersede` replaces an outdated decision and preserves its history.
 - `disambiguate` moves a whole node under one identity value, such as `env=prod`.
 - `merge` folds two nodes for the same entity in the same scope into one keeper.
@@ -93,6 +95,26 @@ Use the repair that matches the evidence:
   each relationship to the child it describes. Add identity axes when a real
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
+
+Restating a relationship you relied on is not waste: `link` on one already there
+records a confirmation, which is how a claim keeps its freshness. For an entity,
+re-`remember` it by name alone — passing a reworded summary replaces the one
+stored, and a paraphrase is not an improvement.
+
+`neighbor_queue` lists near pairs nobody has decided about, and `review_pair`
+records the decision: merge, dismiss, contradicts or link. Every one needs a why,
+and no pair is merged for you. State a `confidence` when you link one, low when
+you are proposing rather than asserting.
+
+Where a recall bundle carries `related_entities`, treat each one as a lead, not a
+fact: it is an embedding distance with no recorded relationship and no reason
+behind it. Check it before relying on it, and if it holds, `link` it with a why
+so the next reader gets the fact instead of the guess.
+
+To record that two saved facts clash without retiring either yet, link them with
+`contradicts` (or `corrects`, when one supersedes the other's detail but both stand).
+The review queue reads those first. When a relationship comes from a dated source,
+pass `asserted_at` so it is not counted as asserted today.
 
 Before ending a substantive session, review what you saved. Check that every
 saved entity has a confirmed relationship. Add any missing links you can support

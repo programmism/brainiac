@@ -2,6 +2,36 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A restatement is a confirmation, and it has a writer
+
+`last_confirmed_at` on a node had no writer, so it sat empty on all but a handful of rows and no
+freshness rule could read it. The missing step was never the column; it was expecting somebody to
+confirm by hand.
+
+Saving something memory already holds is the confirmation. `remember` on an existing node now bumps
+`last_confirmed_at` and a new `confirmations` count, as a repeat `link` already did for the edge, which
+also gained the count. The signal arrives on its own, costs a writer nothing, and tells a fact asserted
+once from one asserted weekly.
+
+A first save asserts and does not confirm: a new row has zero confirmations and no confirmation time.
+Rows written before the count start at zero, which is what we actually know about them. Link does not
+confirm its endpoints — the edge's own repeat is recorded, and counting the endpoints too would let
+edge churn inflate the entities.
+
+### 2026-12-16 — `asserted_at` on an edge, with its writer
+
+An edge read out of a dated source states a fact from that date, not from the import's, and ageing
+from the write time would call every backfilled claim fresh. Added `asserted_at` to `edges`, backfilled
+from `created_at`. It is recorded, not yet read: the ageing sweep keeps its existing rule until the
+rule that reads it lands.
+
+It ships with its writer, which is the point: `link` always sets it — to the write time by default, or
+to the date a caller names — so the column cannot become another field nobody fills. A repeat of an
+existing edge is a confirmation, not a fresh claim, so it refreshes `last_confirmed_at` and leaves
+`asserted_at` where it was; only a caller naming a date corrects it. Exposed on the MCP `link` tool and
+`kb link --asserted-at`, both RFC 3339, and a malformed value is rejected rather than quietly recorded
+as now.
+
 ### 2026-12-10 — Rebuild node vectors from stored summaries
 
 `kb reembed --nodes` refreshes summary vectors using the configured document embedding path,

@@ -93,15 +93,30 @@ Node and edge `type` are free text, but **consistency matters**: conflict detect
 (`writes_to` vs `publishes_to`) goes undetected, and the graph fragments. Reuse an existing type over
 inventing a synonym.
 
-A non-binding **seed vocabulary** to reach for first:
+- **Entity types** — a non-binding seed to reach for first: `service`, `datastore`, `decision`,
+  `constraint`, `team`, `person`, `document`, `tool`.
+- **Relationship types** — the **declared vocabulary**: `writes_to`, `reads_from`, `depends_on`,
+  `owns`, `part_of`, `instance_of`, `caused_by`, `chose`, `rejected`, `contradicts`, `corrects`,
+  each with its inverse (`writes_to` ↔ `written_by`, `part_of` ↔ `has_part`; `contradicts` is its
+  own inverse).
 
-- **Entity types:** `service`, `datastore`, `decision`, `constraint`, `team`, `person`, `document`, `tool`.
-- **Relationship types:** `writes_to`, `reads_from`, `depends_on`, `owns`, `rejected`, `part_of`,
-  `caused_by`. Use `supersede` to record a replacement and retire the old node.
+The relationship vocabulary stays **open**: any other type is accepted and stored as written. A
+declared type buys two things an undeclared one cannot have — a known inverse, so the same fact
+reads the same from both ends, and a stated arity. Types declared to hold **one** target
+(`part_of`, `owned_by`, `instance_of`) are the only ones a second, different target contradicts;
+for the rest, two targets are simply two facts.
+
+Some verbs read like relationships but name an **operation**: `supersedes` / `replaces` belong to
+`supersede`, `same_as` / `duplicate_of` to `merge`, `retires` to `retire-edge`. Writing one as a
+plain edge loses what the operation also does — retiring the replaced node, keeping the merged
+one's aliases — so `link` refuses them and names the operation to use instead.
 
 Case and separators are **normalized on write** (#156): `writes-to`, `writesTo`, `Writes To` all fold into
 `writes_to`. That fold is intentionally shallow — it never merges *synonyms*, so `publishes_to` stays
-distinct from `writes_to`. When in doubt, `recall`/`search` first and match the type already in use.
+distinct from `writes_to`. The vocabulary's own spelling folds (`belongs_to` → `part_of`) are applied
+when the graph is **read**, so the string you wrote is the string that is stored. When in doubt,
+`recall`/`search` first and match the type already in use.
+
 
 ---
 
@@ -117,10 +132,36 @@ WebUI button). Reversible; aliases are preserved. Same-named nodes in *different
 proposed — that's intentional scoping, not a duplicate.
 
 ### Conflicts
-Two **current** edges from the same node, same relationship type, pointing at **different** targets
-(`OrderService —writes_to→ Kafka` **vs** `→ RabbitMQ`). One is probably outdated. **Action:** keep the
-correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**). The retired edge goes
-`historical` — still reachable via `recall` history, not deleted.
+Two kinds, asserted ones first:
+
+- **Asserted** (`reason: asserted`) — an edge whose type says the two ends disagree
+  (`contradicts`, `corrects`). Somebody wrote it down, so nothing is inferred. One edge, so there
+  is no `to_b`/`edge_b`.
+- **One target** (`reason: one_target`) — two **current** edges from the same node with a
+  relationship declared to hold one target, reaching **different** ones
+  (`Reporting —part_of→ Platform` **vs** `→ Finance`). One is probably outdated.
+
+A relationship that holds **many** targets is never paired: `OrderService` writing to two queues is
+two facts, not a contradiction. Spellings of one type pair with each other (`belongs_to` with
+`part_of`); the fold is applied as the queue is read, so the string you wrote stays stored.
+
+**Action:** keep the correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**).
+The retired edge goes `historical` — still reachable via `recall` history, not deleted.
+
+### Faded relationships
+A relationship whose claim has lost half its freshness without being restated. Freshness counts from
+the last confirmation, halves over a half-life set by what the relationship claims (an observation
+fades fastest, a decision slowest), and each restatement stretches it. **Action:** `kb confirm <id>`
+if it still holds, `kb retire-edge <id>` if it does not. Not a finding — a claim nobody has vouched
+for in a while.
+
+### Near pairs (`kb pairs`)
+Two entities whose summaries sit close together, with no recorded relationship and no decision yet.
+A **question**, not a finding: the distance says they are similar and nothing else. **Action:**
+`kb review-pair --a <id> --b <id> --outcome merge|dismiss|contradicts|link --why "…"`. Every outcome
+needs the why, and `merge` needs `--keep`. The decision is recorded, so the pair stops coming back.
+`--confidence 0..1` on a `link` or `contradicts` records how sure you are; a low value reads as
+"proposed".
 
 ### Split candidates
 One node whose edges contradict (same from+type, ≥2 targets) — a sign it **conflates two entities** that

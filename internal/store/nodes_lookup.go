@@ -176,7 +176,8 @@ func findSimilarNodes(ctx context.Context, db DBTX, emb []float32, k int, scope 
 			rollup  *string
 		)
 		if err := rows.Scan(&h.Node.ID, &h.Node.CanonicalName, &h.Node.Aliases, &typ, &status,
-			&disc, &summary, &rollup, &h.Node.CreatedAt, &h.Node.LastConfirmedAt, &h.Distance); err != nil {
+			&disc, &summary, &rollup, &h.Node.CreatedAt, &h.Node.LastConfirmedAt,
+			&h.Node.Confirmations, &h.Distance); err != nil {
 			return nil, err
 		}
 		if typ != nil {

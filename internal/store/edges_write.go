@@ -4,11 +4,12 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// InsertEdge inserts an edge and fills in its generated ID and CreatedAt.
+// InsertEdge inserts an edge and fills in its generated ID, CreatedAt and AssertedAt.
 func InsertEdge(ctx context.Context, db DBTX, e *model.Edge) error {
 	locator, err := marshalJSON(e.SourceLocator)
 	if err != nil {
@@ -31,16 +32,26 @@ func InsertEdge(ctx context.Context, db DBTX, e *model.Edge) error {
 	}
 	// Upsert: a repeated link for the same current (from,to,type) refreshes the
 	// rationale/provenance instead of creating a duplicate edge (§11, #71).
+	// A repeat leaves asserted_at alone: the claim was made when it was first
+	// made, and the repeat is recorded as a confirmation. Only a caller naming
+	// the date corrects it.
+	var assertedAt *time.Time
+	if !e.AssertedAt.IsZero() {
+		assertedAt = &e.AssertedAt
+	}
 	return db.QueryRow(ctx, `
-		INSERT INTO edges (from_id, to_id, type, why, source_uri, source_locator, author, status, trust)
-		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+		INSERT INTO edges (from_id, to_id, type, why, source_uri, source_locator, author, status, trust, asserted_at, confidence)
+		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, COALESCE($10, now()), $11)
 		ON CONFLICT (from_id, to_id, type) WHERE status = 'current'
 		DO UPDATE SET why = EXCLUDED.why, source_uri = EXCLUDED.source_uri,
 		              source_locator = EXCLUDED.source_locator, author = EXCLUDED.author,
-		              last_confirmed_at = now()
-		RETURNING id, created_at`,
-		e.FromID, e.ToID, e.Type, nullStr(storedWhy), nullStr(e.SourceURI), locator, nullStr(e.Author), string(status), trust,
-	).Scan(&e.ID, &e.CreatedAt)
+		              asserted_at = COALESCE($10, edges.asserted_at),
+		              confidence = COALESCE($11, edges.confidence),
+		              last_confirmed_at = CASE WHEN $10 IS NULL THEN now() ELSE edges.last_confirmed_at END,
+		              confirmations = edges.confirmations + CASE WHEN $10 IS NULL THEN 1 ELSE 0 END
+		RETURNING id, created_at, asserted_at, confidence`,
+		e.FromID, e.ToID, e.Type, nullStr(storedWhy), nullStr(e.SourceURI), locator, nullStr(e.Author), string(status), trust, assertedAt, e.Confidence,
+	).Scan(&e.ID, &e.CreatedAt, &e.AssertedAt, &e.Confidence)
 }
 
 // ListEdgesFrom returns the current edges originating at fromID, oldest first.

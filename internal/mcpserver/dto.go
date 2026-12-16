@@ -53,10 +53,11 @@ type rememberOut struct {
 
 type linkIn struct {
 	From           string            `json:"from" jsonschema:"source entity canonical name"`
-	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized): writes_to, depends_on, rejected, ... Use the supersede tool for replacements."`
+	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized). Declared types: writes_to, reads_from, depends_on, owns, part_of, instance_of, caused_by, chose, rejected, contradicts, corrects. Any other type is accepted but carries no inverse. Use the supersede tool for replacements."`
 	To             string            `json:"to" jsonschema:"target entity canonical name"`
 	Why            string            `json:"why" jsonschema:"the rationale — why it is this way"`
 	SourceURI      string            `json:"source_uri,omitempty" jsonschema:"provenance: file, PR, page, thread"`
+	AssertedAt     string            `json:"asserted_at,omitempty" jsonschema:"when the claim was made (RFC 3339), for a relationship read out of a dated source; defaults to now"`
 	Author         string            `json:"author,omitempty"`
 	Project        string            `json:"project,omitempty" jsonschema:"the project both endpoints belong to (scopes their identity); omit for universal/global entities"`
 	Discriminators map[string]string `json:"discriminators,omitempty" jsonschema:"extra identity axes beyond project (e.g. env, client) applied to both endpoints; keys/values must not contain ';' or '='"`
@@ -124,11 +125,25 @@ type recallNodeDTO struct {
 	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
 }
 
+// relatedEntityDTO is a neighbour hint. It is a distance, not a relationship:
+// treat it as a lead to check, never as something the memory asserts.
+type relatedEntityDTO struct {
+	NodeID     string  `json:"node_id"`
+	Name       string  `json:"name"`
+	Distance   float64 `json:"distance" jsonschema:"cosine distance to the bundle entity it sits near (lower is closer)"`
+	NearNodeID string  `json:"near_node_id"`
+	NearName   string  `json:"near_name"`
+}
+
 type recallOut struct {
-	Chunks   []chunkDTO      `json:"chunks"`
-	Nodes    []recallNodeDTO `json:"nodes"`
-	Edges    []edgeDTO       `json:"edges"`
-	Evidence []chunkDTO      `json:"evidence"` // always an empty array, retained for schema compatibility
+	Chunks []chunkDTO      `json:"chunks"`
+	Nodes  []recallNodeDTO `json:"nodes"`
+	Edges  []edgeDTO       `json:"edges"`
+	// RelatedEntities is present only where a deployment enabled it. These are
+	// unrecorded guesses from embedding distance, with no stated reason — never
+	// cite one as a fact the memory holds.
+	RelatedEntities []relatedEntityDTO `json:"related_entities,omitempty" jsonschema:"neighbour hints: entities near the ones above by embedding distance, with no recorded relationship. A lead to verify, not a fact"`
+	Evidence        []chunkDTO         `json:"evidence"` // always an empty array, retained for schema compatibility
 	// Scope is the requested retrieval scope; ScopeFallback is true when a scoped
 	// query found nothing in its project and every result is global (#143).
 	Scope         string `json:"scope"`
@@ -214,7 +229,7 @@ type supersedeOut struct {
 
 type captureIn struct {
 	Subject        string `json:"subject" jsonschema:"the main entity (created if new)"`
-	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type): writes_to, depends_on, chose, rejected, ... Use the supersede tool for replacements."`
+	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type). Declared types: writes_to, reads_from, depends_on, owns, part_of, instance_of, caused_by, chose, rejected, contradicts, corrects. Any other type is accepted but carries no inverse. Use the supersede tool for replacements."`
 	Object         string `json:"object" jsonschema:"the related entity (created if new)"`
 	Why            string `json:"why" jsonschema:"the rationale — why it is this way (the whole point of the memory)"`
 	SubjectSummary string `json:"subject_summary,omitempty" jsonschema:"optional one-line description of the subject entity"`

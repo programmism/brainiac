@@ -29,13 +29,33 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
   entities in different projects stay distinct while universal ones accrue globally (#117, §12).
 - **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
-  superseded_at, created_at, last_confirmed_at`. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
+  superseded_at, created_at, asserted_at, confidence, last_confirmed_at, confirmations`. `confidence` is 0..1 or
+  NULL when nobody said; it separates a curator's assertion from a machine's suggestion, and a low
+  value is what "proposed" means. Its writer is the pair review (§8); every other write leaves it NULL. `asserted_at` is when the claim was
+  **made** — `link` defaults it to the write time and a caller may backdate it to a dated source;
+  a repeat is a confirmation and never moves it. Recorded, not yet read: the ageing sweep still uses
+  its existing rule. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
   matching column on `nodes`) is the **valid-time** stamp — set when the row flips to historical — that lets
   memory be queried *as of* a past date (#200); NULL for current rows and for rows retired before valid-time
   existed.
 
+**Confirmation is restatement.** Saving an entity or a relationship that memory already holds *is* the
+confirmation: `remember` on an existing node, and `link` on an existing edge, each bump
+`last_confirmed_at` and `confirmations`. Asking a writer to confirm by hand is why the column stayed
+empty, and a restatement costs them nothing. A first save asserts, it does not confirm, so a brand-new
+row has zero confirmations and no confirmation time. Rows that predate the count start at zero.
+
 **Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
 memory of *decisions*, not a fact dump.
+
+**Relationship vocabulary:** `core.relationRegistry` declares each known edge type with its inverse and
+its arity. It is read-time only — `link` stores the type string it was given — and open: an undeclared
+type is a valid edge that simply has no inverse and is never paired as a contradiction. Only types
+declared to hold one target per source can contradict. Verbs that name an operation (`supersedes`,
+`same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation and
+`link` **refuses** them, naming the operation to use. The refusal writes nothing, not even the
+endpoints. Operations themselves (and import, which restores an export) write their edges directly and
+are unaffected.
 
 **Supersession, not deletion:** changed decisions add a `supersedes` edge and mark the old node/edge
 `status='historical'`. "Why we changed our minds" is the most valued content for onboarding.
@@ -92,6 +112,13 @@ Each recalled node includes a `reason` of `mention` (whole name or alias in the 
 (identifier in a name or alias), `name_semantic` (name embedding match), or `semantic` (summary embedding match). Vector results include cosine
 `distance`, including zero. Each vector list applies the same configured absolute distance cutoff
 and its own relative gap from its nearest hit. All lists use the same project lens and namespace wall.
+
+**Related entities (off by default).** With `retrieval.related_entities` on, the bundle carries a
+separate `related_entities` section: entities near the admitted ones by summary-embedding distance,
+each with that distance and the bundle entity it sits near. They are **never** merged into `edges` —
+an edge carries a reason somebody wrote, a hint carries a number — and anything already in the bundle,
+or already joined to it by a recorded edge, is left out. `retrieval.related_entities_max_distance`
+is the cutoff, the section is bounded, and the computation is the shared one in §8.
 
 Recall fuses the eligible lists by node ID. Each list contributes
 `1 / (60 + rank)` per node, with ranks starting at 1. Equal scores keep first encounter order,

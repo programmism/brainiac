@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
@@ -23,6 +24,24 @@ type LinkInput struct {
 	// Discriminators scope both endpoints' identity (project, env, …). Empty =
 	// global. Both endpoints of a link share the same scope (#116/#117).
 	Discriminators map[string]string
+	// AssertedAt is when the claim was made, for a relationship read out of a
+	// dated source. Zero means now. A repeat never moves it; only a caller
+	// naming the date corrects it.
+	AssertedAt time.Time
+	// Confidence is how sure the writer is, 0..1, or nil when nobody said.
+	Confidence *float64
+}
+
+// ErrReservedRelation is returned when a link names a verb that an operation
+// already records. It names that operation, so a caller can switch to it.
+type ErrReservedRelation struct {
+	Type string
+	Op   string
+}
+
+func (e ErrReservedRelation) Error() string {
+	return fmt.Sprintf("%q is recorded by the %s operation, not by a link: "+
+		"use %s so the replaced or merged side is handled too", e.Type, e.Op, e.Op)
 }
 
 // Link creates an edge and any missing endpoints in one transaction.
@@ -31,6 +50,13 @@ func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 	in.Type = normalizeType(in.Type) // canonicalize separator/case variants (#156)
 	if in.From == "" || in.To == "" || in.Type == "" {
 		return nil, fmt.Errorf("link requires from, to, and type")
+	}
+	// A verb that an operation already records must not become a plain edge:
+	// the edge alone would miss what the operation also does — retiring the
+	// replaced node, keeping a merged node's aliases — and leave the graph
+	// saying a replacement happened while both sides stay current.
+	if op, reserved := ReservedRelationOp(in.Type); reserved {
+		return nil, ErrReservedRelation{Type: in.Type, Op: op}
 	}
 	if err := model.ValidateDiscriminators(in.Discriminators); err != nil {
 		return nil, err
@@ -46,6 +72,8 @@ func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 		SourceURI:     in.SourceURI,
 		SourceLocator: in.SourceLocator,
 		Author:        in.Author,
+		AssertedAt:    in.AssertedAt,
+		Confidence:    in.Confidence,
 	}
 	if err := c.insertLink(ctx, in, edge); err != nil {
 		return nil, err
