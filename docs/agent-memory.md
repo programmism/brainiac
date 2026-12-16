@@ -72,6 +72,9 @@ Save decisions, rationale, and non-obvious findings as you learn them.
   and need no extra identity discriminators. If you use `remember` for the canonical
   name, type, and summary, follow it with `link` as part of the same save. Use the
   endpoints' shared `project` and any shared identity discriminators on `link`.
+  A link from a project fact to a global entity — a vendor, a standard, a shared
+  tool — works: pass the project, and an endpoint the project does not have is
+  resolved against the global pool rather than copied into the project.
   Include `why` and add `source_uri` and `author` when known. If you have no evidence
   for a relationship yet, defer the entity write.
 - Reuse canonical names and existing snake_case types such as `service`,

@@ -22,7 +22,8 @@ type LinkInput struct {
 	SourceLocator map[string]any
 	Author        string
 	// Discriminators scope both endpoints' identity (project, env, …). Empty =
-	// global. Both endpoints of a link share the same scope (#116/#117).
+	// global. An endpoint is looked for in that scope first and globally second,
+	// so a project fact can point at a shared entity (#116/#117, #470).
 	Discriminators map[string]string
 	// AssertedAt is when the claim was made, for a relationship read out of a
 	// dated source. Zero means now. A repeat never moves it; only a caller
@@ -131,6 +132,22 @@ func ensureNode(ctx context.Context, db store.DBTX, name, scope string, disc map
 	}
 	if n != nil {
 		return n, nil
+	}
+	// The scope has no node by that name — look globally before making one. A
+	// vendor, a standard or a shared tool is stored once, without a project, and
+	// a project fact has to be able to point at it; creating a scoped copy
+	// instead splits the entity's neighbourhood in two (#470).
+	//
+	// The project's own node always wins, and nothing resolves the other way: a
+	// global link never reaches into a project.
+	if scope != "" {
+		global, err := store.GetNodeByCanonicalNameScoped(ctx, db, name, "")
+		if err != nil {
+			return nil, err
+		}
+		if global != nil {
+			return global, nil
+		}
 	}
 	// A new endpoint counts against the namespace node quota (#186); count within
 	// the tx so the two endpoints of one link see each other.
