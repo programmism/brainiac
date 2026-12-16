@@ -109,12 +109,14 @@ func TestSplitTangledNode(t *testing.T) {
 	defer pool.Close()
 	ctx := context.Background()
 
-	// A conflated Config: same relationship, two different targets (prod vs staging).
+	// A conflated Config: same relationship, two different targets (prod vs
+	// staging). The type is undeclared on purpose — the detector leaves the
+	// declared many-target types alone, where a second target is a second fact.
 	disc := map[string]string{"project": "goroutly"}
-	if _, err := c.Link(ctx, LinkInput{From: "Config", Type: "writes_to", To: "Kafka", Why: "prod bus", Discriminators: disc}); err != nil {
+	if _, err := c.Link(ctx, LinkInput{From: "Config", Type: "publishes_to", To: "Kafka", Why: "prod bus", Discriminators: disc}); err != nil {
 		t.Fatalf("link kafka: %v", err)
 	}
-	if _, err := c.Link(ctx, LinkInput{From: "Config", Type: "writes_to", To: "RabbitMQ", Why: "staging bus", Discriminators: disc}); err != nil {
+	if _, err := c.Link(ctx, LinkInput{From: "Config", Type: "publishes_to", To: "RabbitMQ", Why: "staging bus", Discriminators: disc}); err != nil {
 		t.Fatalf("link rabbit: %v", err)
 	}
 

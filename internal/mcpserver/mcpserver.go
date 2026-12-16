@@ -165,7 +165,7 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "consolidate",
-		Description: "Run the librarian pass. Review same-scope merge candidates, conflicts, stale and aging edges, orphans, splits and rollups. Cross-scope duplicates are informational only. Apply reviewed proposals with merge, split, edge_status, rollup or supersede.",
+		Description: "Run the librarian pass. Review same-scope merge candidates, conflicts, stale and aging edges, orphans, splits and rollups. Cross-scope duplicates are informational only. Apply reviewed proposals with merge, split, edge_status, rollup or supersede; answer a split candidate that is simply a busy entity with dismiss_split.",
 	}, consolidateTool(c))
 
 	addReadTool(s, c, &mcp.Tool{
@@ -187,6 +187,11 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 		Name:        "merge",
 		Description: "Fold a duplicate entity into the one to keep: its relationships and aliases move over. Use after consolidate lists a merge group or remember reports a duplicate candidate, and only when the nodes represent the same entity. Use disambiguate or split for distinct entities sharing a name.",
 	}, mergeTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "dismiss_split",
+		Description: "Answer a split candidate from consolidate: this node is one entity, and the relationships that repeat are its own. Nothing in the graph changes; the node stops being listed for the types it repeats today, and returns only if a type it has never repeated starts to. Needs a why. Use split instead when the node really does conflate two things.",
+	}, dismissSplitTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "split",

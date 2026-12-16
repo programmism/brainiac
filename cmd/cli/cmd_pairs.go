@@ -78,3 +78,32 @@ func reviewPairCmd() *cobra.Command {
 	cmd.Flags().Float64Var(&confidence, "confidence", 0, "for link or contradicts: how sure you are, 0..1")
 	return cmd
 }
+
+func dismissSplitCmd() *cobra.Command {
+	var nodeID, why, author string
+	cmd := &cobra.Command{
+		Use:   "dismiss-split",
+		Short: "Answer a split candidate: this node is one entity",
+		Long: "Records that the relationships repeating on a node are its own, not two entities'.\n" +
+			"Nothing in the graph changes. The node stops being listed for the types it repeats\n" +
+			"today, and returns only if a type it has never repeated starts to.",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			cfg, pool, err := connect(ctx)
+			if err != nil {
+				return err
+			}
+			defer pool.Close()
+
+			if err := buildCore(cfg, pool).DismissSplit(ctx, nodeID, why, author); err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "%s is one entity; the report stops asking\n", nodeID)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&nodeID, "node", "", "the node the report listed")
+	cmd.Flags().StringVar(&why, "why", "", "required: why the repeated relationships are one entity's")
+	cmd.Flags().StringVar(&author, "author", "", "who decided")
+	return cmd
+}

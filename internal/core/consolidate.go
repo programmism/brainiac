@@ -122,7 +122,7 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	if err != nil {
 		return nil, fmt.Errorf("find orphan nodes: %w", err)
 	}
-	splitIDs, err := store.ProposeNodeSplits(ctx, c.pool)
+	splitIDs, err := store.ProposeNodeSplits(ctx, c.pool, ManyValuedSpellings())
 	if err != nil {
 		return nil, fmt.Errorf("propose splits: %w", err)
 	}

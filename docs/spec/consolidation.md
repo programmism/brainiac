@@ -34,12 +34,20 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    catches facts saved with and without a project while respecting axes such as `env`. The report
    is available to unwalled callers in the CLI, MCP, REST and WebUI. It leaves node identity and
    recall visibility intact and offers no merge action.
-1a. **Split candidates (the mirror of dedup)** — propose **splits** for a node whose current edges contradict
-   (same `from`+`type`, different targets): a signal it conflates two entities. The report lists the node with
+1a. **Split candidates (the mirror of dedup)** — propose **splits** for a node whose current edges repeat a
+   type at different targets: a signal it conflates two entities. The report lists the node with
    its edges; a human routes them with `Split(nodeID, axis, routes)` (CLI `kb split`, `POST /api/split`),
    which carves the node into scoped children (`{axis:value}`) and retires the emptied parent. Reversible.
    Reactive counterpart to `disambiguate` (which moves a whole node); together they cover both conflation
    shapes (#126/#127).
+   A type the vocabulary declares to hold **many** targets is skipped: declaring it many-valued is the
+   statement that a second target is a second fact, so a hub repeating it is not a question. An undeclared
+   type still counts, because nothing has been said about it either way (#480).
+   **Answering one** — `DismissSplit(nodeID, why)` (MCP `dismiss_split`, CLI `kb dismiss-split`) records
+   that the node is one entity. It writes nothing to the graph and drops the node from the section for the
+   types it repeats today; a type it has never repeated brings it back, another target on an answered type
+   does not. That asymmetry is the point: an active hub gains targets daily, and an answer undone the same
+   day is not an answer.
 2. **Replacement, not deletion** — `supersedes` edge + `status=historical`.
 3. **Staleness** — Consolidate auto-flags an edge "possibly stale, verify" when its source changed since we
    recorded it: a chunk for the edge's `source_uri` has `source_modified_at > COALESCE(last_confirmed_at,

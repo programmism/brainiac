@@ -53,3 +53,18 @@ func reviewPairTool(c *core.Core) mcp.ToolHandlerFor[reviewPairIn, okOut] {
 		return text(fmt.Sprintf("recorded %s for %s / %s", in.Outcome, in.AID, in.BID)), okOut{OK: true}, nil
 	}
 }
+
+type dismissSplitIn struct {
+	NodeID string `json:"node_id" jsonschema:"the node the report listed as a possible conflation"`
+	Why    string `json:"why" jsonschema:"required: why these repeated relationships are one entity's, not two"`
+	Author string `json:"author,omitempty"`
+}
+
+func dismissSplitTool(c *core.Core) mcp.ToolHandlerFor[dismissSplitIn, okOut] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in dismissSplitIn) (*mcp.CallToolResult, okOut, error) {
+		if err := c.DismissSplit(ctx, in.NodeID, in.Why, in.Author); err != nil {
+			return nil, okOut{}, err
+		}
+		return text(fmt.Sprintf("%s is one entity; the report stops asking", in.NodeID)), okOut{OK: true}, nil
+	}
+}

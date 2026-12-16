@@ -2,6 +2,23 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A split candidate is a question, and a question can be answered
+
+The split section paired any relationship type a node repeats. Conflict detection had already stopped
+doing that — on a type that holds many targets, two targets are two facts — but the split half kept
+it, so every busy node was reported as a possible conflation, every pass, and none of them was one.
+
+Two changes, and the second carries the weight. The detector now skips the types the vocabulary
+declares many-valued; an undeclared type still counts, because nothing has been said about whether a
+second target there is a second fact, and the reviewer is the one who knows. And an answer is now
+recordable: `dismiss_split` says the node is one entity and writes nothing to the graph.
+
+What brings a dismissed node back is deliberately narrow. The rollup section re-lists a node on any
+newer edge, which is right for a summary that goes out of date. It would be wrong here: a hub gains a
+target on its usual type every day, and the answer would be undone before it was read. So the
+decision stores the types it answered for, and only a type the node has never repeated raises the
+question again. (#480)
+
 ### 2026-12-16 — A written rollup answers the report
 
 The rollup section listed every node with enough relationships and looked at nothing else, so writing

@@ -28,6 +28,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [A split candidate is a question, and a question can be answered](consolidation.md#2026-12-16--a-split-candidate-is-a-question-and-a-question-can-be-answered)
 - `2026-12-16` [A written rollup answers the report](consolidation.md#2026-12-16--a-written-rollup-answers-the-report)
 - `2026-12-16` [A decided pair leaves the report](consolidation.md#2026-12-16--a-decided-pair-leaves-the-report)
 - `2026-12-16` [Cross-scope duplicates become a queue somebody can answer](consolidation.md#2026-12-16--cross-scope-duplicates-become-a-queue-somebody-can-answer)

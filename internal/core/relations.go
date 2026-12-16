@@ -209,6 +209,16 @@ func SingleValuedSpellings() (spellings, canonical []string) {
 	return RelationSpellings(func(r Relation) bool { return r.SingleValued })
 }
 
+// ManyValuedSpellings covers the declared types that hold many targets per
+// source. Declaring a type many-valued is the statement that a second target is
+// a second fact, so a node repeating one is not a candidate for splitting: it
+// is a hub doing its job (#480). An undeclared type is absent from this list,
+// because nothing has been said about it either way.
+func ManyValuedSpellings() []string {
+	spellings, _ := RelationSpellings(func(r Relation) bool { return !r.SingleValued })
+	return spellings
+}
+
 // AssertedConflictSpellings covers the types that state a disagreement outright.
 func AssertedConflictSpellings() (spellings, canonical []string) {
 	return RelationSpellings(func(r Relation) bool { return r.AssertsConflict })
