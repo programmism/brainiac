@@ -173,9 +173,14 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 		Description: "List entity pairs that sit close together by embedding distance but have no recorded relationship and no decision yet. A queue of questions, not findings: each pair is a number until somebody says what it means.",
 	}, neighborQueueTool(c))
 
+	addReadTool(s, c, &mcp.Tool{
+		Name:        "cross_scope_queue",
+		Description: "List same-named entities that live in different project scopes and nobody has decided about: one of them may be a copy another project made of a shared entity. Decide with review_pair — merge names the survivor, dismiss says they really are different things.",
+	}, crossScopeQueueTool(c))
+
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "review_pair",
-		Description: "Decide about a near pair from neighbor_queue: merge (one entity written twice), dismiss (near but unrelated), contradicts (they disagree), or link (a real relationship, which you name). Every outcome needs a why, and the pair stops coming back.",
+		Description: "Decide about a pair from neighbor_queue or cross_scope_queue: merge (one entity written twice), dismiss (near but unrelated), contradicts (they disagree), or link (a real relationship, which you name). Every outcome needs a why, and the pair stops coming back. Two nodes that share a name take merge or dismiss only.",
 	}, reviewPairTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{

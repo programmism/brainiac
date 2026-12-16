@@ -30,6 +30,9 @@ func (c *Core) ApplyMerge(ctx context.Context, keepID, dropID string) error {
 		if err != nil {
 			return err
 		}
+		if err := mergeableScopes(*keep, *drop); err != nil {
+			return err
+		}
 		merged := mergeAliases(keep.Aliases, append([]string{drop.CanonicalName}, drop.Aliases...))
 		if err := store.UpdateNodeAliases(ctx, db, *keep, merged); err != nil {
 			return err
@@ -46,4 +49,24 @@ func (c *Core) ApplyMerge(ctx context.Context, keepID, dropID string) error {
 		c.audit(ctx, "merge", dropID+" into "+keepID, "")
 	}
 	return err
+}
+
+// mergeableScopes rejects a merge that would erase a project boundary.
+//
+// Folding one project's entity into another project's destroys the distinction
+// identity is built on: the two were separate because somebody said they belong
+// to different projects, and no merge can state that they do not. A project and
+// the global pool are the case this allows, because that pair is a copy of one
+// entity, which is what the cross-scope queue exists to repair (#474).
+//
+// Only the project axis is compared. The other axes are what disambiguate and
+// split write, and folding those back together is an ordinary correction — the
+// one this never touches is the boundary between two projects.
+func mergeableScopes(keep, drop model.Node) error {
+	keepProject, dropProject := keep.Discriminators["project"], drop.Discriminators["project"]
+	if keepProject == dropProject || keepProject == "" || dropProject == "" {
+		return nil
+	}
+	return fmt.Errorf("cannot merge across projects (%q and %q): one side must be global, "+
+		"or they are two entities and not one", keepProject, dropProject)
 }

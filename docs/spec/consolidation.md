@@ -78,6 +78,17 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    decision is recorded in `reviewed_pairs`, so a dismissed pair does not come back. A `link` or
    `contradicts` outcome may state a `confidence`, which is where that column is written.
 
+4b. **Cross-scope queue** — the same detector that reports same-named entities living in different
+   project scopes, expanded into pairs a reviewer can answer. `core.CrossScopeQueue` lists the
+   undecided ones, each side carrying its scope, and drops those already recorded in `reviewed_pairs`;
+   the decision is the ordinary `review_pair` — `merge` or `dismiss`, since a pair that shares a name
+   cannot take a `link`: `Link` resolves its ends by name and both would be the same node. Whole-corpus and unwalled, like the detector: a
+   principal sees one namespace, and the question only exists across namespaces. A merge across scopes
+   requires **one side to be global** (`core.mergeableScopes`): folding one project's entity into
+   another project's would erase the distinction identity is built on, while project ↔ global is the
+   copy this queue exists to repair. Which side survives is always named — merging a project node into
+   the global one widens what its relationships hang off, and merging the other way narrows it.
+
 4. **Conflict detection** — surface contradictions for human resolution, carrying the edge ids and a
    `reason`. Two kinds: **asserted**, an edge whose type states the disagreement (`contradicts`,
    `corrects`) and which describes one edge only; and **one target**, two current edges of a
