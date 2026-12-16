@@ -119,3 +119,61 @@ func TestLinkStillCreatesTheEndpointInScope(t *testing.T) {
 		t.Errorf("scope_key = %q, want the caller's scope", scope)
 	}
 }
+
+// A walled caller that cannot read global must not attach its claim to a shared
+// entity it cannot see: the endpoint is created in its own namespace (#472).
+func TestWalledLinkDoesNotReachTheGlobalPool(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	global, err := c.Remember(ctx, RememberInput{CanonicalName: "Kafka", Type: "tool", Summary: "the shared broker"})
+	if err != nil {
+		t.Fatalf("remember global: %v", err)
+	}
+
+	walled := WithPrincipal(ctx, &Principal{Read: []string{"alpha"}, Write: "alpha"})
+	edge, err := c.Link(walled, LinkInput{
+		From: "Ingest", Type: "uses", To: "Kafka",
+		Why: "a walled tenant names something it cannot read",
+	})
+	if err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	if edge.ToID == global.Node.ID {
+		t.Fatal("the walled link attached to the global node")
+	}
+
+	var scope string
+	if err := pool.QueryRow(ctx,
+		`SELECT scope_key FROM nodes WHERE id = $1`, edge.ToID).Scan(&scope); err != nil {
+		t.Fatalf("lookup: %v", err)
+	}
+	if scope != "project=alpha" {
+		t.Errorf("scope_key = %q, want the tenant's own namespace", scope)
+	}
+}
+
+// A walled caller that does read global reaches it, like any layer-1 caller.
+func TestWalledLinkReachesGlobalWhenItMay(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	global, err := c.Remember(ctx, RememberInput{CanonicalName: "Redis", Type: "tool", Summary: "the shared cache"})
+	if err != nil {
+		t.Fatalf("remember global: %v", err)
+	}
+
+	walled := WithPrincipal(ctx, &Principal{Read: []string{"", "alpha"}, Write: "alpha"})
+	edge, err := c.Link(walled, LinkInput{
+		From: "Ingest", Type: "uses", To: "Redis",
+		Why: "global is inside this tenant's read wall",
+	})
+	if err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	if edge.ToID != global.Node.ID {
+		t.Errorf("to-endpoint = %s, want the global node %s", edge.ToID, global.Node.ID)
+	}
+}

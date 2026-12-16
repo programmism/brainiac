@@ -92,13 +92,15 @@ func (c *Core) insertLink(ctx context.Context, in LinkInput, edge *model.Edge) e
 	if c.embedder == nil {
 		embeddings[in.From], embeddings[in.To] = nil, nil
 	}
+	// A global endpoint is only in reach when the caller may read global at all.
+	global := scope != "" && c.mayResolveGlobal(ctx)
 	for {
 		err := store.WithTx(ctx, c.pool, func(db store.DBTX) error {
-			from, err := ensureNode(ctx, db, in.From, scope, in.Discriminators, embeddings)
+			from, err := ensureNode(ctx, db, in.From, scope, global, in.Discriminators, embeddings)
 			if err != nil {
 				return fmt.Errorf("resolve from-node: %w", err)
 			}
-			to, err := ensureNode(ctx, db, in.To, scope, in.Discriminators, embeddings)
+			to, err := ensureNode(ctx, db, in.To, scope, global, in.Discriminators, embeddings)
 			if err != nil {
 				return fmt.Errorf("resolve to-node: %w", err)
 			}
@@ -125,7 +127,7 @@ func (e endpointNeedsEmbedding) Error() string { return "endpoint needs an embed
 
 // ensureNode resolves a current node in scope or inserts a name-only summary
 // with its prepared embedding. The endpoint name supplies the entire text.
-func ensureNode(ctx context.Context, db store.DBTX, name, scope string, disc map[string]string, embeddings map[string][]float32) (*model.Node, error) {
+func ensureNode(ctx context.Context, db store.DBTX, name, scope string, global bool, disc map[string]string, embeddings map[string][]float32) (*model.Node, error) {
 	n, err := store.GetNodeByCanonicalNameScoped(ctx, db, name, scope)
 	if err != nil {
 		return nil, err
@@ -139,8 +141,9 @@ func ensureNode(ctx context.Context, db store.DBTX, name, scope string, disc map
 	// instead splits the entity's neighbourhood in two (#470).
 	//
 	// The project's own node always wins, and nothing resolves the other way: a
-	// global link never reaches into a project.
-	if scope != "" {
+	// global link never reaches into a project. A walled caller that cannot read
+	// global does not reach it either (#472).
+	if global {
 		global, err := store.GetNodeByCanonicalNameScoped(ctx, db, name, "")
 		if err != nil {
 			return nil, err
