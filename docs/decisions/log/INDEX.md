@@ -27,6 +27,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [Count the queue from the report, not from the page](consolidation.md#2026-12-16--count-the-queue-from-the-report-not-from-the-page)
 - `2026-12-16` [The librarian runs on a timer, and still decides nothing](consolidation.md#2026-12-16--the-librarian-runs-on-a-timer-and-still-decides-nothing)
 - `2026-12-16` [Freshness decays; it does not expire at 180 days](consolidation.md#2026-12-16--freshness-decays-it-does-not-expire-at-180-days)
 - `2026-12-16` [Pair review, and where `confidence` comes from](consolidation.md#2026-12-16--pair-review-and-where-confidence-comes-from)

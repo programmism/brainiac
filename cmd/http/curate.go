@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -22,9 +23,19 @@ func curatePass(ctx context.Context, c *core.Core) {
 		log.Printf("librarian: %v", err)
 		return
 	}
-	log.Printf("librarian: %d merge group(s), %d conflict(s), %d flagged, %d faded, %d orphan(s), %d split and %d rollup candidate(s) — review with `kb consolidate`",
-		rep.Counts["merge_groups"], rep.Counts["conflicts"], rep.Counts["stale"],
-		rep.Counts["aging"], rep.Counts["orphans"], rep.Counts["splits"], rep.Counts["rollups"])
+	log.Print(curateSummary(rep))
+}
+
+// curateSummary describes a pass in one line.
+//
+// The counts come from the report's own sections rather than from Counts: that
+// map lives on the embedded *ConsolidationPage, which only the paged entry point
+// fills in, and a whole-corpus pass asks for no page. Reading it here dereferenced
+// a nil pointer and took the process down on the first tick (#468).
+func curateSummary(rep *core.ConsolidationReport) string {
+	return fmt.Sprintf("librarian: %d merge group(s), %d conflict(s), %d flagged, %d faded, %d orphan(s), %d split and %d rollup candidate(s) — review with `kb consolidate`",
+		len(rep.MergeGroups), len(rep.Conflicts), len(rep.Stale),
+		len(rep.Aging), len(rep.Orphans), len(rep.Splits), len(rep.Rollups))
 }
 
 // autoCurate runs the librarian pass on a timer.
