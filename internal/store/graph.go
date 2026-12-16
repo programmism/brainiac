@@ -125,7 +125,7 @@ func UpdateNodeRollup(ctx context.Context, db DBTX, id, rollup string) (int64, e
 	if err != nil {
 		return 0, err
 	}
-	tag, err := db.Exec(ctx, `UPDATE nodes SET rollup = $2 WHERE id = $1`, id, nullStr(storedRollup))
+	tag, err := db.Exec(ctx, `UPDATE nodes SET rollup = $2, rollup_at = now() WHERE id = $1`, id, nullStr(storedRollup))
 	if err != nil {
 		return 0, err
 	}

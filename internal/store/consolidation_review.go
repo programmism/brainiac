@@ -206,14 +206,19 @@ type RollupCandidate struct {
 	EdgeCount int    `json:"edge_count"`
 }
 
-// FindRollupCandidates returns current nodes with at least minEdges edges.
+// FindRollupCandidates returns current nodes with at least minEdges edges whose
+// rollup does not yet cover them: never written, or written before one of the
+// edges it would have to summarise (#481). Retiring an edge changes the picture
+// too and does not re-list the node — the time of a retirement is on the edge,
+// not on the node, and the current edges are all this query sees.
 func FindRollupCandidates(ctx context.Context, db DBTX, minEdges int) ([]RollupCandidate, error) {
 	rows, err := db.Query(ctx, `
 		SELECT n.id, n.canonical_name, count(e.id) AS cnt
 		FROM nodes n JOIN edges e ON (e.from_id = n.id OR e.to_id = n.id) AND e.status = 'current'
 		WHERE n.status = 'current'
-		GROUP BY n.id, n.canonical_name
-		HAVING count(e.id) >= $1`, minEdges)
+		GROUP BY n.id, n.canonical_name, n.rollup_at
+		HAVING count(e.id) >= $1
+		   AND (n.rollup_at IS NULL OR n.rollup_at < max(e.created_at))`, minEdges)
 	if err != nil {
 		return nil, err
 	}
