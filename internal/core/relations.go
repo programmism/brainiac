@@ -1,0 +1,162 @@
+// relations.go owns the canonical relationship vocabulary: the declared inverse
+// of each type, which types hold at most one current target, and the verbs that
+// name an operation rather than an edge.
+
+package core
+
+import "strings"
+
+// Relation is one directed entry of the canonical relationship vocabulary.
+//
+// The vocabulary stays open: an unknown type is still a valid edge type, it
+// simply has no declared inverse and is never paired as a contradiction. The
+// registry is consulted at read time only — `link` keeps writing the type
+// string it was given (#156), so nothing stored is ever rewritten and a fold
+// recorded here can be revised without a migration.
+type Relation struct {
+	// Canonical is the preferred spelling, already normalized.
+	Canonical string
+	// Inverse is the type that expresses the same fact from the other end.
+	// Equal to Canonical for a symmetric relation.
+	Inverse string
+	// SingleValued marks a type that holds at most one current target per
+	// source: a second, different target is a contradiction rather than one
+	// more fact. Only these types may be paired as conflicts.
+	SingleValued bool
+	// Aliases are other spellings that mean the same thing, beyond the case
+	// and separator folding normalizeType already does.
+	Aliases []string
+}
+
+// relationRegistry is the single source of the vocabulary. Both directions of a
+// pair are listed, because SingleValued is a property of a direction: a holder
+// owns many things, while a thing has one owner.
+var relationRegistry = []Relation{
+	{Canonical: "writes_to", Inverse: "written_by"},
+	{Canonical: "written_by", Inverse: "writes_to"},
+	{Canonical: "reads_from", Inverse: "read_by"},
+	{Canonical: "read_by", Inverse: "reads_from"},
+	{Canonical: "depends_on", Inverse: "depended_on_by", Aliases: []string{"requires"}},
+	{Canonical: "depended_on_by", Inverse: "depends_on"},
+	{Canonical: "owns", Inverse: "owned_by"},
+	{Canonical: "owned_by", Inverse: "owns", SingleValued: true, Aliases: []string{"has_owner"}},
+	{Canonical: "part_of", Inverse: "has_part", SingleValued: true, Aliases: []string{"is_part_of", "belongs_to"}},
+	{Canonical: "has_part", Inverse: "part_of"},
+	{Canonical: "instance_of", Inverse: "has_instance", SingleValued: true},
+	{Canonical: "has_instance", Inverse: "instance_of"},
+	{Canonical: "caused_by", Inverse: "causes"},
+	{Canonical: "causes", Inverse: "caused_by"},
+	{Canonical: "chose", Inverse: "chosen_by"},
+	{Canonical: "chosen_by", Inverse: "chose"},
+	{Canonical: "rejected", Inverse: "rejected_by"},
+	{Canonical: "rejected_by", Inverse: "rejected"},
+	// Explicit disagreement, so a reviewer can say two facts clash without
+	// either of them being retired yet. Symmetric: both ends disagree equally.
+	{Canonical: "contradicts", Inverse: "contradicts"},
+	// A correction that leaves the corrected statement standing. A replacement
+	// is not this — see reservedVerbs.
+	{Canonical: "corrects", Inverse: "corrected_by"},
+	{Canonical: "corrected_by", Inverse: "corrects"},
+}
+
+// reservedVerbs maps a verb that reads like a relationship but names an
+// operation to the operation that records it properly. Writing one as an edge
+// loses what the operation also does — retiring the replaced node, keeping the
+// aliases of a merged one — so a caller is told which verb to use instead.
+//
+// They are deliberately absent from relationRegistry: a reserved verb is not a
+// relationship type, and the two sets must not overlap.
+var reservedVerbs = map[string]string{
+	"supersedes":    "supersede",
+	"superseded_by": "supersede",
+	"replaces":      "supersede",
+	"replaced_by":   "supersede",
+	"obsoletes":     "supersede",
+	"same_as":       "merge",
+	"duplicate_of":  "merge",
+	"alias_of":      "merge",
+	"retires":       "retire_edge",
+	"retired_by":    "retire_edge",
+}
+
+// relationIndex resolves any accepted spelling — canonical or alias — to its
+// entry. Built once; the registry is immutable after init.
+var relationIndex = buildRelationIndex()
+
+func buildRelationIndex() map[string]Relation {
+	idx := make(map[string]Relation, len(relationRegistry)*2)
+	for _, r := range relationRegistry {
+		idx[r.Canonical] = r
+		for _, a := range r.Aliases {
+			idx[normalizeType(a)] = r
+		}
+	}
+	return idx
+}
+
+// LookupRelation resolves a type string — in any case or separator spelling,
+// canonical or alias — to its registry entry. The second result is false for a
+// type the vocabulary does not declare, which is not an error: unknown types
+// are valid and simply carry no inverse.
+func LookupRelation(t string) (Relation, bool) {
+	r, ok := relationIndex[normalizeType(t)]
+	return r, ok
+}
+
+// CanonicalRelation folds a type to its canonical spelling. An unknown type is
+// returned normalized but otherwise unchanged, so callers never lose it.
+func CanonicalRelation(t string) string {
+	if r, ok := LookupRelation(t); ok {
+		return r.Canonical
+	}
+	return normalizeType(t)
+}
+
+// RelationInverse returns the declared inverse of a type, or "" when the
+// vocabulary does not declare one. A symmetric relation returns itself.
+func RelationInverse(t string) string {
+	if r, ok := LookupRelation(t); ok {
+		return r.Inverse
+	}
+	return ""
+}
+
+// RelationIsSymmetric reports whether a type is its own inverse.
+func RelationIsSymmetric(t string) bool {
+	r, ok := LookupRelation(t)
+	return ok && r.Inverse == r.Canonical
+}
+
+// RelationIsSingleValued reports whether a type holds at most one current
+// target per source. An undeclared type is never single-valued: without a
+// declaration we cannot tell a contradiction from a second fact.
+func RelationIsSingleValued(t string) bool {
+	r, ok := LookupRelation(t)
+	return ok && r.SingleValued
+}
+
+// ReservedRelationOp returns the operation that records a reserved verb, and
+// whether the verb is reserved at all.
+func ReservedRelationOp(t string) (string, bool) {
+	op, ok := reservedVerbs[normalizeType(t)]
+	return op, ok
+}
+
+// KnownRelations returns the registry in declaration order, for clients that
+// render the vocabulary.
+func KnownRelations() []Relation {
+	out := make([]Relation, len(relationRegistry))
+	copy(out, relationRegistry)
+	return out
+}
+
+// RelationVocabulary renders the canonical types as one comma-separated line,
+// so tool schemas, CLI help and docs quote the registry instead of repeating a
+// list that drifts away from it.
+func RelationVocabulary() string {
+	names := make([]string, 0, len(relationRegistry))
+	for _, r := range relationRegistry {
+		names = append(names, r.Canonical)
+	}
+	return strings.Join(names, ", ")
+}

@@ -53,7 +53,7 @@ type rememberOut struct {
 
 type linkIn struct {
 	From           string            `json:"from" jsonschema:"source entity canonical name"`
-	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized): writes_to, depends_on, rejected, ... Use the supersede tool for replacements."`
+	Type           string            `json:"type" jsonschema:"relationship type (snake_case; reuse an existing one over a synonym — case/separators are normalized). Declared types: writes_to, reads_from, depends_on, owns, part_of, instance_of, caused_by, chose, rejected, contradicts, corrects. Any other type is accepted but carries no inverse. Use the supersede tool for replacements."`
 	To             string            `json:"to" jsonschema:"target entity canonical name"`
 	Why            string            `json:"why" jsonschema:"the rationale — why it is this way"`
 	SourceURI      string            `json:"source_uri,omitempty" jsonschema:"provenance: file, PR, page, thread"`
@@ -214,7 +214,7 @@ type supersedeOut struct {
 
 type captureIn struct {
 	Subject        string `json:"subject" jsonschema:"the main entity (created if new)"`
-	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type): writes_to, depends_on, chose, rejected, ... Use the supersede tool for replacements."`
+	Relation       string `json:"relation" jsonschema:"how subject relates to object (snake_case; reuse an existing type). Declared types: writes_to, reads_from, depends_on, owns, part_of, instance_of, caused_by, chose, rejected, contradicts, corrects. Any other type is accepted but carries no inverse. Use the supersede tool for replacements."`
 	Object         string `json:"object" jsonschema:"the related entity (created if new)"`
 	Why            string `json:"why" jsonschema:"the rationale — why it is this way (the whole point of the memory)"`
 	SubjectSummary string `json:"subject_summary,omitempty" jsonschema:"optional one-line description of the subject entity"`

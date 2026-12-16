@@ -37,6 +37,12 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
 **Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
 memory of *decisions*, not a fact dump.
 
+**Relationship vocabulary:** `core.relationRegistry` declares each known edge type with its inverse and
+its arity. It is read-time only — `link` stores the type string it was given — and open: an undeclared
+type is a valid edge that simply has no inverse and is never paired as a contradiction. Only types
+declared to hold one target per source can contradict. Verbs that name an operation (`supersedes`,
+`same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation.
+
 **Supersession, not deletion:** changed decisions add a `supersedes` edge and mark the old node/edge
 `status='historical'`. "Why we changed our minds" is the most valued content for onboarding.
 

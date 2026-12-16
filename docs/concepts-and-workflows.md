@@ -93,15 +93,30 @@ Node and edge `type` are free text, but **consistency matters**: conflict detect
 (`writes_to` vs `publishes_to`) goes undetected, and the graph fragments. Reuse an existing type over
 inventing a synonym.
 
-A non-binding **seed vocabulary** to reach for first:
+- **Entity types** — a non-binding seed to reach for first: `service`, `datastore`, `decision`,
+  `constraint`, `team`, `person`, `document`, `tool`.
+- **Relationship types** — the **declared vocabulary**: `writes_to`, `reads_from`, `depends_on`,
+  `owns`, `part_of`, `instance_of`, `caused_by`, `chose`, `rejected`, `contradicts`, `corrects`,
+  each with its inverse (`writes_to` ↔ `written_by`, `part_of` ↔ `has_part`; `contradicts` is its
+  own inverse).
 
-- **Entity types:** `service`, `datastore`, `decision`, `constraint`, `team`, `person`, `document`, `tool`.
-- **Relationship types:** `writes_to`, `reads_from`, `depends_on`, `owns`, `rejected`, `part_of`,
-  `caused_by`. Use `supersede` to record a replacement and retire the old node.
+The relationship vocabulary stays **open**: any other type is accepted and stored as written. A
+declared type buys two things an undeclared one cannot have — a known inverse, so the same fact
+reads the same from both ends, and a stated arity. Types declared to hold **one** target
+(`part_of`, `owned_by`, `instance_of`) are the only ones a second, different target contradicts;
+for the rest, two targets are simply two facts.
+
+Some verbs read like relationships but name an **operation**: `supersedes` / `replaces` belong to
+`supersede`, `same_as` / `duplicate_of` to `merge`, `retires` to `retire-edge`. Writing one as a
+plain edge loses what the operation also does — retiring the replaced node, keeping the merged
+one's aliases — so reach for the operation instead.
 
 Case and separators are **normalized on write** (#156): `writes-to`, `writesTo`, `Writes To` all fold into
 `writes_to`. That fold is intentionally shallow — it never merges *synonyms*, so `publishes_to` stays
-distinct from `writes_to`. When in doubt, `recall`/`search` first and match the type already in use.
+distinct from `writes_to`. The vocabulary's own spelling folds (`belongs_to` → `part_of`) are applied
+when the graph is **read**, so the string you wrote is the string that is stored. When in doubt,
+`recall`/`search` first and match the type already in use.
+
 
 ---
 

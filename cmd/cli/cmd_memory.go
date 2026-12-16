@@ -91,7 +91,7 @@ func linkCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&from, "from", "", "source entity canonical name")
-	cmd.Flags().StringVar(&typ, "type", "", "relationship type (writes_to, depends_on, ...)")
+	cmd.Flags().StringVar(&typ, "type", "", "relationship type (writes_to, depends_on, part_of, ...; any other type is accepted)")
 	cmd.Flags().StringVar(&to, "to", "", "target entity canonical name")
 	cmd.Flags().StringVar(&why, "why", "", "the rationale")
 	cmd.Flags().StringVar(&source, "source", "", "provenance URI")

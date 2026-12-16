@@ -2,6 +2,26 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — One relationship registry, with declared inverses
+
+Conflict detection treats every repeated `from` + `type` with two targets as a contradiction, which is
+only true for relationships that hold one target. Declared the vocabulary in one place in the core:
+each type with its inverse, its arity, and the spelling variants that fold into it. Both directions of
+a pair are listed, because arity is a property of a direction — a holder owns many things, a thing has
+one owner.
+
+The registry is consulted at **read** time only, so `link` keeps storing the type string it was given
+and no stored row is rewritten; this extends the shallow write-time fold of #156 rather than replacing
+it. The vocabulary stays **open** — an undeclared type remains a valid edge, it just carries no inverse
+and is never paired as a contradiction, since without a declaration a second target cannot be told from
+a second fact.
+
+Verbs that name an operation (`supersedes`, `replaces`, `same_as`, `duplicate_of`, `retires`) are
+reserved: they map to the operation that records them and are deliberately absent from the relationship
+set, so the two can never overlap. A test asserts that, and another ties the types named in the MCP tool
+schemas back to the registry so a client cannot grow its own list. This supersedes the non-binding seed
+vocabulary of #156 for relationships; entity types remain a non-binding seed.
+
 ### 2026-12-11 — Rank and page the consolidation queue
 
 The seven review sections have different signals, so each uses its own ranking instead of a score
