@@ -2,6 +2,24 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A conflict needs an arity or an assertion
+
+Pairing every repeated source and type with two targets treated an ordinary fan-out as a
+contradiction, and most of what the queue offered was not one. Conflict detection now has two
+sources, both narrow.
+
+A **one-target** conflict pairs current edges only for relationship types the registry declares to
+hold one target per source. For a many-target type, two targets are two facts, so nothing is paired.
+An undeclared type is never paired either: without a declaration there is no way to tell the two
+apart. The query folds spellings through the registry, so edges written with different spellings of
+one type still pair while the stored string is left alone.
+
+An **asserted** conflict is an edge whose own type says the ends disagree (`contradicts`, `corrects`).
+It describes a single edge, so it carries no second target or edge id, and it leads the queue: a
+statement outranks an inference. Each row now carries the reason it was surfaced.
+
+Split candidates keep their existing rule for now and are still proposed from any repeated type.
+
 ### 2026-12-16 — One relationship registry, with declared inverses
 
 Conflict detection treats every repeated `from` + `type` with two targets as a contradiction, which is

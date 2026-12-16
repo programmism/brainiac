@@ -16,12 +16,16 @@ const RollupMinEdges = 5
 // EdgeB are the two edge ids (to ToA / ToB) so a client can retire the losing
 // side (#148).
 type Conflict struct {
-	From  string `json:"from"`
-	Type  string `json:"type"`
-	ToA   string `json:"to_a"`
-	ToB   string `json:"to_b"`
+	From string `json:"from"`
+	Type string `json:"type"`
+	ToA  string `json:"to_a"`
+	ToB  string `json:"to_b"`
+	// EdgeB is empty when the conflict is asserted by a single edge.
 	EdgeA string `json:"edge_a"`
-	EdgeB string `json:"edge_b"`
+	EdgeB string `json:"edge_b,omitempty"`
+	// Reason says why this pair is a conflict: store.ConflictOneTarget (the
+	// relationship holds one target) or store.ConflictAsserted (an edge says so).
+	Reason string `json:"reason,omitempty"`
 }
 
 // SplitCandidate is a node whose edges contradict — a possible conflation of two
@@ -94,9 +98,9 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	if err != nil {
 		return nil, fmt.Errorf("find cross-scope duplicates: %w", err)
 	}
-	conflictRows, err := store.FindConflicts(ctx, c.pool)
+	conflictRows, err := c.findConflicts(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("find conflicts: %w", err)
+		return nil, err
 	}
 	stale, err := store.FindStaleEdges(ctx, c.pool)
 	if err != nil {
@@ -144,12 +148,13 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	conflicts := make([]Conflict, 0, len(conflictRows))
 	for _, r := range conflictRows {
 		conflicts = append(conflicts, Conflict{
-			From:  c.nodeName(ctx, names, r.FromID),
-			Type:  r.Type,
-			ToA:   c.nodeName(ctx, names, r.ToA),
-			ToB:   c.nodeName(ctx, names, r.ToB),
-			EdgeA: r.EdgeA,
-			EdgeB: r.EdgeB,
+			From:   c.nodeName(ctx, names, r.FromID),
+			Type:   r.Type,
+			ToA:    c.nodeName(ctx, names, r.ToA),
+			ToB:    c.nodeName(ctx, names, r.ToB),
+			EdgeA:  r.EdgeA,
+			EdgeB:  r.EdgeB,
+			Reason: r.Reason,
 		})
 	}
 
@@ -211,6 +216,9 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 
 // nodeName resolves a node id to its canonical name, caching lookups.
 func (c *Core) nodeName(ctx context.Context, cache map[string]string, id string) string {
+	if id == "" {
+		return ""
+	}
 	if name, ok := cache[id]; ok {
 		return name
 	}

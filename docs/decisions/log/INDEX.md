@@ -26,6 +26,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [A conflict needs an arity or an assertion](consolidation.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)
 - `2026-12-16` [One relationship registry, with declared inverses](consolidation.md#2026-12-16--one-relationship-registry-with-declared-inverses)
 - `2026-12-11` [Rank and page the consolidation queue](consolidation.md#2026-12-11--rank-and-page-the-consolidation-queue)
 - `2026-12-11` [Report duplicates across project scopes](consolidation.md#2026-12-11--report-duplicates-across-project-scopes)

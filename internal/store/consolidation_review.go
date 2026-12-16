@@ -9,25 +9,49 @@ import (
 	"github.com/programmism/brainiac/internal/model"
 )
 
-// ConflictRow is a contradiction: the same source and relationship type point at
-// two different targets.
+// Conflict reasons: why a pair was surfaced for review.
+const (
+	// ConflictOneTarget: the relationship type is declared to hold one target
+	// per source, and two current edges name different ones.
+	ConflictOneTarget = "one_target"
+	// ConflictAsserted: somebody wrote the disagreement down as an edge.
+	ConflictAsserted = "asserted"
+)
+
+// ConflictRow is a contradiction: either a declared one-target relationship
+// with two current targets, or an edge that asserts the disagreement itself.
+// An asserted row describes one edge, so ToB and EdgeB are empty.
 type ConflictRow struct {
 	FromID string
-	Type   string
+	Type   string // the canonical type, not necessarily the string stored
 	ToA    string
 	ToB    string
 	EdgeA  string // edge id from FromID → ToA
 	EdgeB  string // edge id from FromID → ToB
+	Reason string
 }
 
-// FindConflicts surfaces current edges from the same node with the same type but
-// different targets (e.g. writes_to Kafka vs writes_to RabbitMQ).
-func FindConflicts(ctx context.Context, db DBTX) ([]ConflictRow, error) {
+// FindConflicts pairs current edges that leave the same node with the same
+// relationship type and reach different targets — but only for the types the
+// caller declares to hold **one** target per source. For every other type a
+// second target is a second fact, not a contradiction, and pairing them buries
+// the real conflicts.
+//
+// The caller passes the accepted spellings and the canonical type each folds
+// to, as two parallel slices, so edges written with different spellings of one
+// type still pair and the vocabulary stays in the core.
+func FindConflicts(ctx context.Context, db DBTX, spellings, canonical []string) ([]ConflictRow, error) {
+	if len(spellings) == 0 {
+		return nil, nil
+	}
 	rows, err := db.Query(ctx, `
-		SELECT e1.from_id, e1.type, e1.to_id, e2.to_id, e1.id, e2.id
-		FROM edges e1 JOIN edges e2
-			ON e1.from_id = e2.from_id AND e1.type = e2.type AND e1.to_id < e2.to_id
-		WHERE e1.status = 'current' AND e2.status = 'current'`)
+		SELECT e1.from_id, v1.canon, e1.to_id, e2.to_id, e1.id, e2.id
+		FROM edges e1
+		JOIN unnest($1::text[], $2::text[]) AS v1(raw, canon) ON e1.type = v1.raw
+		JOIN edges e2 ON e2.from_id = e1.from_id AND e1.to_id < e2.to_id
+		JOIN unnest($1::text[], $2::text[]) AS v2(raw, canon)
+			ON e2.type = v2.raw AND v2.canon = v1.canon
+		WHERE e1.status = 'current' AND e2.status = 'current'`, spellings, canonical)
 	if err != nil {
 		return nil, err
 	}
@@ -35,8 +59,36 @@ func FindConflicts(ctx context.Context, db DBTX) ([]ConflictRow, error) {
 
 	var out []ConflictRow
 	for rows.Next() {
-		var c ConflictRow
+		c := ConflictRow{Reason: ConflictOneTarget}
 		if err := rows.Scan(&c.FromID, &c.Type, &c.ToA, &c.ToB, &c.EdgeA, &c.EdgeB); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// FindAssertedConflicts returns current edges whose own relationship type says
+// the two ends disagree. Nothing is inferred here: somebody wrote it down, so
+// these outrank anything derived from arity.
+func FindAssertedConflicts(ctx context.Context, db DBTX, spellings, canonical []string) ([]ConflictRow, error) {
+	if len(spellings) == 0 {
+		return nil, nil
+	}
+	rows, err := db.Query(ctx, `
+		SELECT e.from_id, v.canon, e.to_id, e.id
+		FROM edges e
+		JOIN unnest($1::text[], $2::text[]) AS v(raw, canon) ON e.type = v.raw
+		WHERE e.status = 'current'`, spellings, canonical)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []ConflictRow
+	for rows.Next() {
+		c := ConflictRow{Reason: ConflictAsserted}
+		if err := rows.Scan(&c.FromID, &c.Type, &c.ToA, &c.EdgeA); err != nil {
 			return nil, err
 		}
 		out = append(out, c)

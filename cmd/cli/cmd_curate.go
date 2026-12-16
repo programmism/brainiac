@@ -70,6 +70,10 @@ func consolidateCmd() *cobra.Command {
 			}
 			fmt.Fprintf(out, "conflicts (%d — retire the losing edge with `kb retire-edge <id>`):\n", len(rep.Conflicts))
 			for _, c := range rep.Conflicts {
+				if c.EdgeB == "" { // asserted by one edge, so there is no losing pair
+					fmt.Fprintf(out, "  - %s -%s-> %s (%s)  [asserted]\n", c.From, c.Type, c.ToA, c.EdgeA)
+					continue
+				}
 				fmt.Fprintf(out, "  - %s -%s-> %s (%s)  vs  %s (%s)\n", c.From, c.Type, c.ToA, c.EdgeA, c.ToB, c.EdgeB)
 			}
 			fmt.Fprintf(out, "stale edges: %d\n", len(rep.Stale))

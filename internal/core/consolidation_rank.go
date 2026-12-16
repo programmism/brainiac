@@ -39,12 +39,24 @@ func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []string) {
 	byRelation := make(map[relation]int)
 	bySource := make(map[string]int)
 	for _, conflict := range conflicts {
+		if conflict.Reason == store.ConflictAsserted {
+			continue // one edge, not a pair: it implicates no node in a split
+		}
 		byRelation[relation{conflict.FromID, conflict.Type}]++
 		bySource[conflict.FromID]++
 	}
-	// An isolated pair is easier to adjudicate than all pairs of a large fan-out.
+	// Asserted conflicts come first — they are somebody's statement, not an
+	// inference. Within each kind, an isolated pair is easier to adjudicate
+	// than all pairs of a large fan-out.
+	asserted := func(c store.ConflictRow) int {
+		if c.Reason == store.ConflictAsserted {
+			return 0
+		}
+		return 1
+	}
 	slices.SortFunc(conflicts, func(a, b store.ConflictRow) int {
 		return cmp.Or(
+			cmp.Compare(asserted(a), asserted(b)),
 			cmp.Compare(byRelation[relation{a.FromID, a.Type}], byRelation[relation{b.FromID, b.Type}]),
 			cmp.Compare(a.EdgeA, b.EdgeA), cmp.Compare(a.EdgeB, b.EdgeB),
 		)

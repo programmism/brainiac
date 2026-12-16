@@ -23,6 +23,9 @@ type Relation struct {
 	// source: a second, different target is a contradiction rather than one
 	// more fact. Only these types may be paired as conflicts.
 	SingleValued bool
+	// AssertsConflict marks a type whose whole meaning is that its two ends
+	// disagree. Such an edge is a conflict in itself, whatever its arity.
+	AssertsConflict bool
 	// Aliases are other spellings that mean the same thing, beyond the case
 	// and separator folding normalizeType already does.
 	Aliases []string
@@ -52,11 +55,11 @@ var relationRegistry = []Relation{
 	{Canonical: "rejected_by", Inverse: "rejected"},
 	// Explicit disagreement, so a reviewer can say two facts clash without
 	// either of them being retired yet. Symmetric: both ends disagree equally.
-	{Canonical: "contradicts", Inverse: "contradicts"},
+	{Canonical: "contradicts", Inverse: "contradicts", AssertsConflict: true},
 	// A correction that leaves the corrected statement standing. A replacement
 	// is not this — see reservedVerbs.
-	{Canonical: "corrects", Inverse: "corrected_by"},
-	{Canonical: "corrected_by", Inverse: "corrects"},
+	{Canonical: "corrects", Inverse: "corrected_by", AssertsConflict: true},
+	{Canonical: "corrected_by", Inverse: "corrects", AssertsConflict: true},
 }
 
 // reservedVerbs maps a verb that reads like a relationship but names an
@@ -159,4 +162,33 @@ func RelationVocabulary() string {
 		names = append(names, r.Canonical)
 	}
 	return strings.Join(names, ", ")
+}
+
+// RelationSpellings returns every accepted spelling of the types matching keep,
+// paired with the canonical type each folds to. The two slices line up by
+// index, so a query can fold spellings without the vocabulary leaving the core.
+func RelationSpellings(keep func(Relation) bool) (spellings, canonical []string) {
+	for _, r := range relationRegistry {
+		if !keep(r) {
+			continue
+		}
+		spellings = append(spellings, r.Canonical)
+		canonical = append(canonical, r.Canonical)
+		for _, a := range r.Aliases {
+			spellings = append(spellings, normalizeType(a))
+			canonical = append(canonical, r.Canonical)
+		}
+	}
+	return spellings, canonical
+}
+
+// SingleValuedSpellings covers the types that hold one target per source — the
+// only ones where a second, different target is a contradiction.
+func SingleValuedSpellings() (spellings, canonical []string) {
+	return RelationSpellings(func(r Relation) bool { return r.SingleValued })
+}
+
+// AssertedConflictSpellings covers the types that state a disagreement outright.
+func AssertedConflictSpellings() (spellings, canonical []string) {
+	return RelationSpellings(func(r Relation) bool { return r.AssertsConflict })
 }

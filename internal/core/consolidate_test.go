@@ -78,15 +78,15 @@ func TestConsolidationFlow(t *testing.T) {
 		t.Fatalf("merge groups = %+v", merges)
 	}
 
-	// Conflict: same source + type, two targets.
-	mustLink(ctx, t, c, "OrderService", "writes_to", "Kafka")
-	mustLink(ctx, t, c, "OrderService", "writes_to", "RabbitMQ")
+	// Conflict: a one-target relationship with two targets.
+	mustLink(ctx, t, c, "OrderService", "part_of", "Kafka")
+	mustLink(ctx, t, c, "OrderService", "part_of", "RabbitMQ")
 	report, err := c.Consolidate(ctx, true)
 	if err != nil {
 		t.Fatalf("consolidate: %v", err)
 	}
-	if !hasConflict(report.Conflicts, "OrderService", "writes_to") {
-		t.Errorf("expected writes_to conflict: %+v", report.Conflicts)
+	if !hasConflict(report.Conflicts, "OrderService", "part_of") {
+		t.Errorf("expected part_of conflict: %+v", report.Conflicts)
 	}
 
 	// Rollup: give the node ≥ RollupMinEdges edges.

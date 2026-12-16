@@ -132,10 +132,21 @@ WebUI button). Reversible; aliases are preserved. Same-named nodes in *different
 proposed — that's intentional scoping, not a duplicate.
 
 ### Conflicts
-Two **current** edges from the same node, same relationship type, pointing at **different** targets
-(`OrderService —writes_to→ Kafka` **vs** `→ RabbitMQ`). One is probably outdated. **Action:** keep the
-correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**). The retired edge goes
-`historical` — still reachable via `recall` history, not deleted.
+Two kinds, asserted ones first:
+
+- **Asserted** (`reason: asserted`) — an edge whose type says the two ends disagree
+  (`contradicts`, `corrects`). Somebody wrote it down, so nothing is inferred. One edge, so there
+  is no `to_b`/`edge_b`.
+- **One target** (`reason: one_target`) — two **current** edges from the same node with a
+  relationship declared to hold one target, reaching **different** ones
+  (`Reporting —part_of→ Platform` **vs** `→ Finance`). One is probably outdated.
+
+A relationship that holds **many** targets is never paired: `OrderService` writing to two queues is
+two facts, not a contradiction. Spellings of one type pair with each other (`belongs_to` with
+`part_of`); the fold is applied as the queue is read, so the string you wrote stays stored.
+
+**Action:** keep the correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**).
+The retired edge goes `historical` — still reachable via `recall` history, not deleted.
 
 ### Split candidates
 One node whose edges contradict (same from+type, ≥2 targets) — a sign it **conflates two entities** that

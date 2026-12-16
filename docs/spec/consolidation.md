@@ -51,8 +51,13 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 > Layer-1 deployment can make those calls over MCP, the same as a person in the WebUI. Destructive
 > operations (erase, namespace deletion, retention sweep) remain CLI-only.
 
-4. **Conflict detection** — surface contradictions (same `from`+`type`, different targets) for human
-   resolution, carrying both edge ids. Node/edge `type` is **normalized on write** (`core.normalizeType`:
+4. **Conflict detection** — surface contradictions for human resolution, carrying the edge ids and a
+   `reason`. Two kinds: **asserted**, an edge whose type states the disagreement (`contradicts`,
+   `corrects`) and which describes one edge only; and **one target**, two current edges of a
+   relationship declared to hold one target that reach different ones. Types that hold many targets
+   are never paired — two targets there are two facts — and the registry's spelling folds are applied
+   as the queue is read. Asserted conflicts lead the queue, ahead of anything inferred from arity.
+   Node/edge `type` is **normalized on write** (`core.normalizeType`:
    case + separators folded, `writes-to`/`writesTo` → `writes_to`; synonyms untouched — #156) so a
    contradiction written with a different spelling still matches. Resolve by **retiring the losing edge**
    (`RetireEdge` → `status =

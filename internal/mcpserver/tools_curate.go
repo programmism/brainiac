@@ -37,12 +37,13 @@ type edgeRefDTO struct {
 	SourceURI string `json:"source_uri,omitempty"`
 }
 type conflictDTO struct {
-	From  string `json:"from"`
-	Type  string `json:"type"`
-	ToA   string `json:"to_a"`
-	ToB   string `json:"to_b"`
-	EdgeA string `json:"edge_a"`
-	EdgeB string `json:"edge_b"`
+	From   string `json:"from"`
+	Type   string `json:"type"`
+	ToA    string `json:"to_a"`
+	ToB    string `json:"to_b"`
+	EdgeA  string `json:"edge_a"`
+	EdgeB  string `json:"edge_b,omitempty"`
+	Reason string `json:"reason,omitempty"`
 }
 type rollupCandidateDTO struct {
 	NodeID    string `json:"node_id"`
@@ -105,7 +106,7 @@ func consolidateTool(c *core.Core) mcp.ToolHandlerFor[consolidateIn, consolidate
 			out.Splits = append(out.Splits, sc)
 		}
 		for _, cf := range r.Conflicts {
-			out.Conflicts = append(out.Conflicts, conflictDTO{From: cf.From, Type: cf.Type, ToA: cf.ToA, ToB: cf.ToB, EdgeA: cf.EdgeA, EdgeB: cf.EdgeB})
+			out.Conflicts = append(out.Conflicts, conflictDTO{From: cf.From, Type: cf.Type, ToA: cf.ToA, ToB: cf.ToB, EdgeA: cf.EdgeA, EdgeB: cf.EdgeB, Reason: cf.Reason})
 		}
 		for _, e := range r.Stale {
 			out.Stale = append(out.Stale, edgeRef(e, r.EndpointNames))
