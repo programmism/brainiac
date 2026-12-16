@@ -96,6 +96,11 @@ so it names the operation instead:
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
 
+`neighbor_queue` lists near pairs nobody has decided about, and `review_pair`
+records the decision: merge, dismiss, contradicts or link. Every one needs a why,
+and no pair is merged for you. State a `confidence` when you link one, low when
+you are proposing rather than asserting.
+
 Where a recall bundle carries `related_entities`, treat each one as a lead, not a
 fact: it is an embedding distance with no recorded relationship and no reason
 behind it. Check it before relying on it, and if it holds, `link` it with a why

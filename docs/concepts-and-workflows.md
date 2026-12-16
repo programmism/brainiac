@@ -148,6 +148,14 @@ two facts, not a contradiction. Spellings of one type pair with each other (`bel
 **Action:** keep the correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**).
 The retired edge goes `historical` — still reachable via `recall` history, not deleted.
 
+### Near pairs (`kb pairs`)
+Two entities whose summaries sit close together, with no recorded relationship and no decision yet.
+A **question**, not a finding: the distance says they are similar and nothing else. **Action:**
+`kb review-pair --a <id> --b <id> --outcome merge|dismiss|contradicts|link --why "…"`. Every outcome
+needs the why, and `merge` needs `--keep`. The decision is recorded, so the pair stops coming back.
+`--confidence 0..1` on a `link` or `contradicts` records how sure you are; a low value reads as
+"proposed".
+
 ### Split candidates
 One node whose edges contradict (same from+type, ≥2 targets) — a sign it **conflates two entities** that
 should be separated by an axis (e.g. one `Config` node that's really prod-Config and staging-Config).

@@ -96,7 +96,7 @@ type ProposedEdge struct {
 func ListProposedEdges(ctx context.Context, db DBTX, limit int) ([]ProposedEdge, error) {
 	rows, err := db.Query(ctx, `
 		SELECT e.id, e.from_id, e.to_id, e.type, e.why, e.source_uri, e.source_locator,
-		       e.author, e.status, e.flagged_stale, e.created_at, e.asserted_at, e.last_confirmed_at, e.trust,
+		       e.author, e.status, e.flagged_stale, e.created_at, e.asserted_at, e.confidence, e.last_confirmed_at, e.trust,
 		       nf.canonical_name, nt.canonical_name
 		FROM edges e
 		JOIN nodes nf ON nf.id = e.from_id

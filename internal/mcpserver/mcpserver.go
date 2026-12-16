@@ -169,6 +169,16 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 	}, consolidateTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{
+		Name:        "neighbor_queue",
+		Description: "List entity pairs that sit close together by embedding distance but have no recorded relationship and no decision yet. A queue of questions, not findings: each pair is a number until somebody says what it means.",
+	}, neighborQueueTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "review_pair",
+		Description: "Decide about a near pair from neighbor_queue: merge (one entity written twice), dismiss (near but unrelated), contradicts (they disagree), or link (a real relationship, which you name). Every outcome needs a why, and the pair stops coming back.",
+	}, reviewPairTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
 		Name:        "merge",
 		Description: "Fold a duplicate entity into the one to keep: its relationships and aliases move over. Use after consolidate lists a merge group or remember reports a duplicate candidate, and only when the nodes represent the same entity. Use disambiguate or split for distinct entities sharing a name.",
 	}, mergeTool(c))

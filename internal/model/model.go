@@ -174,7 +174,11 @@ type Edge struct {
 	// read out of a document states a fact from the document's date, not the
 	// import's. Recorded for a freshness rule that reads it; the ageing sweep
 	// still uses its own.
-	AssertedAt      time.Time  `json:"asserted_at"`
+	AssertedAt time.Time `json:"asserted_at"`
+	// Confidence is how sure the writer is, 0..1, or nil when nobody said. It
+	// separates a curator's assertion from a machine's suggestion; a low value
+	// is what "proposed" means.
+	Confidence      *float64   `json:"confidence,omitempty"`
 	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
 	// Trust is TrustUntrusted for an edge the extractor derived from untrusted
 	// chunk text (#367) — surfaced on recall so a client treats the relationship as

@@ -28,6 +28,8 @@ type LinkInput struct {
 	// dated source. Zero means now. A repeat never moves it; only a caller
 	// naming the date corrects it.
 	AssertedAt time.Time
+	// Confidence is how sure the writer is, 0..1, or nil when nobody said.
+	Confidence *float64
 }
 
 // ErrReservedRelation is returned when a link names a verb that an operation
@@ -71,6 +73,7 @@ func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 		SourceLocator: in.SourceLocator,
 		Author:        in.Author,
 		AssertedAt:    in.AssertedAt,
+		Confidence:    in.Confidence,
 	}
 	if err := c.insertLink(ctx, in, edge); err != nil {
 		return nil, err

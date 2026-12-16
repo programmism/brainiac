@@ -40,16 +40,17 @@ func InsertEdge(ctx context.Context, db DBTX, e *model.Edge) error {
 		assertedAt = &e.AssertedAt
 	}
 	return db.QueryRow(ctx, `
-		INSERT INTO edges (from_id, to_id, type, why, source_uri, source_locator, author, status, trust, asserted_at)
-		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, COALESCE($10, now()))
+		INSERT INTO edges (from_id, to_id, type, why, source_uri, source_locator, author, status, trust, asserted_at, confidence)
+		VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, COALESCE($10, now()), $11)
 		ON CONFLICT (from_id, to_id, type) WHERE status = 'current'
 		DO UPDATE SET why = EXCLUDED.why, source_uri = EXCLUDED.source_uri,
 		              source_locator = EXCLUDED.source_locator, author = EXCLUDED.author,
 		              asserted_at = COALESCE($10, edges.asserted_at),
+		              confidence = COALESCE($11, edges.confidence),
 		              last_confirmed_at = now()
-		RETURNING id, created_at, asserted_at`,
-		e.FromID, e.ToID, e.Type, nullStr(storedWhy), nullStr(e.SourceURI), locator, nullStr(e.Author), string(status), trust, assertedAt,
-	).Scan(&e.ID, &e.CreatedAt, &e.AssertedAt)
+		RETURNING id, created_at, asserted_at, confidence`,
+		e.FromID, e.ToID, e.Type, nullStr(storedWhy), nullStr(e.SourceURI), locator, nullStr(e.Author), string(status), trust, assertedAt, e.Confidence,
+	).Scan(&e.ID, &e.CreatedAt, &e.AssertedAt, &e.Confidence)
 }
 
 // ListEdgesFrom returns the current edges originating at fromID, oldest first.

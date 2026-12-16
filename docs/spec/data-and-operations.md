@@ -29,7 +29,9 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
   entities in different projects stay distinct while universal ones accrue globally (#117, §12).
 - **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
-  superseded_at, created_at, asserted_at, last_confirmed_at`. `asserted_at` is when the claim was
+  superseded_at, created_at, asserted_at, confidence, last_confirmed_at`. `confidence` is 0..1 or
+  NULL when nobody said; it separates a curator's assertion from a machine's suggestion, and a low
+  value is what "proposed" means. Its writer is the pair review (§8); every other write leaves it NULL. `asserted_at` is when the claim was
   **made** — `link` defaults it to the write time and a caller may backdate it to a dated source;
   a repeat is a confirmation and never moves it. Recorded, not yet read: the ageing sweep still uses
   its existing rule. FK indexes on `from_id`/`to_id`. `superseded_at` (and the

@@ -58,6 +58,14 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    none. `core.NeighborPairs` is the same computation folded to unordered pairs, nearest first. A
    neighbour is a measurement, never a relationship: an edge carries a reason, a neighbour a number.
 
+4a. **Pair review** — the curation consumer of §8's neighbour computation. `core.NeighborQueue` lists
+   near pairs that no current edge joins and nobody has decided about, nearest first; the cutoff is a
+   parameter and its default **awaits wider validation** — it came off a small sample. Four outcomes:
+   `merge`, `dismiss`, `contradicts`, `link`. Every one requires a `why`: a distance is not a reason to
+   change the graph, and nothing is ever merged automatically — the reviewer names the survivor. Each
+   decision is recorded in `reviewed_pairs`, so a dismissed pair does not come back. A `link` or
+   `contradicts` outcome may state a `confidence`, which is where that column is written.
+
 4. **Conflict detection** — surface contradictions for human resolution, carrying the edge ids and a
    `reason`. Two kinds: **asserted**, an edge whose type states the disagreement (`contradicts`,
    `corrects`) and which describes one edge only; and **one target**, two current edges of a

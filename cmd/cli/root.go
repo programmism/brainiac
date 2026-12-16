@@ -64,6 +64,8 @@ func newRootCmd() *cobra.Command {
 		mergeCmd(),
 		splitCmd(),
 		retireEdgeCmd(),
+		pairsCmd(),
+		reviewPairCmd(),
 		confirmCmd(),
 		flagStaleCmd(),
 		evalCmd(),
