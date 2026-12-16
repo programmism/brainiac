@@ -2,6 +2,21 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — Count the queue from the report, not from the page
+
+The first timed pass killed the server. `curatePass` read the section counts from `Counts`, which lives
+on the report's embedded `*ConsolidationPage`; the whole-corpus entry point asks for no page and leaves
+that pointer nil, so the log line dereferenced nil, and a panic in that goroutine took the process with
+it. With the pass on a timer the container simply restart-looped. (#468)
+
+The counts now come from the report's own sections, which exist on both paths. The trap is worth
+naming: a paged report and an unpaged one are the same type, and only one of them has a page — a reader
+that cannot say which it holds should use the sections.
+
+Tests and CI stayed green through this because nothing ran the pass with an interval configured; the
+one test asserted that an unconfigured stand starts nothing. The regression test now summarises an
+unpaged report, which is exactly the expression that crashed.
+
 ### 2026-12-16 — The librarian runs on a timer, and still decides nothing
 
 Nothing ran the regular pass, so the review queue only ever grew. `CURATE_INTERVAL` now runs it in the
