@@ -57,7 +57,7 @@ func toolNames(ctx context.Context, t *testing.T, cs *mcp.ClientSession) map[str
 func TestOperatorToolsAreLayer1Only(t *testing.T) {
 	ctx := context.Background()
 	operator := []string{"health", "system_status", "graph", "consolidate", "merge", "split", "edge_status",
-		"neighbor_queue", "review_pair"}
+		"neighbor_queue", "review_pair", "cross_scope_queue"}
 
 	layer1 := toolNames(ctx, t, connect(ctx, t, nil, Options{}))
 	for _, name := range operator {

@@ -2,6 +2,27 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — Cross-scope duplicates become a queue somebody can answer
+
+The detector reported groups of the same name living in different project scopes and stopped there.
+Every pass reported them again, and the one repair that matters — folding a project's copy back into
+the shared entity — had no path through the curation surface.
+
+The groups are now expanded into pairs (`cross_scope_queue`, `kb cross-scope`), each side carrying its
+scope, minus the pairs already decided. The decision is the ordinary `review_pair`: the machinery for
+"merge with a named survivor" and "dismiss, they really are different" already existed, and a second
+one would have drifted from it.
+
+A merge across scopes requires one side to be global. Folding one project's entity into another
+project's erases the distinction identity is built on — they were separate because somebody said they
+belong to different projects, and no merge can state otherwise. Project to global is a copy, which is
+the case this queue exists for. Which side survives is named by a person, and the docs say what that
+choice does: keeping the global node widens what the relationships hang off, keeping the project node
+narrows it.
+
+Layer 1 only, like the detector it reads: a principal sees one namespace, and the question only exists
+across namespaces. (#474)
+
 ### 2026-12-16 — Count the queue from the report, not from the page
 
 The first timed pass killed the server. `curatePass` read the section counts from `Counts`, which lives

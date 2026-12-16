@@ -163,6 +163,13 @@ needs the why, and `merge` needs `--keep`. The decision is recorded, so the pair
 `--confidence 0..1` on a `link` or `contradicts` records how sure you are; a low value reads as
 "proposed".
 
+### Cross-scope duplicates (`kb cross-scope`)
+The same name current in two different project scopes — often a project's own copy of something shared.
+A **question**, like a near pair: they may be one entity written twice, or two entities that happen to
+share a name. **Action:** `kb review-pair --a <id> --b <id> --outcome merge|dismiss --why "…"`, and
+`merge` needs `--keep`. A merge here needs one side to be global; two projects' entities are never
+folded into each other. Decided pairs stop coming back.
+
 ### Split candidates
 One node whose edges contradict (same from+type, ≥2 targets) — a sign it **conflates two entities** that
 should be separated by an axis (e.g. one `Config` node that's really prod-Config and staging-Config).

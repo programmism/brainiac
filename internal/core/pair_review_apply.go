@@ -101,6 +101,14 @@ func (c *Core) linkReviewedPair(ctx context.Context, in PairReviewInput, typ str
 	if err != nil {
 		return err
 	}
+	// Link resolves its ends by name in one scope, so two nodes that share a
+	// name — which is what a cross-scope pair is — would collapse into a single
+	// endpoint and write an edge from a node to itself. Those two are either one
+	// entity or two, and merge and dismiss are the outcomes that say which (#474).
+	if from.CanonicalName == to.CanonicalName {
+		return fmt.Errorf("%q names both sides of this pair: decide it with merge or dismiss, "+
+			"because a relationship between them cannot be written by name", from.CanonicalName)
+	}
 	_, err = c.Link(ctx, LinkInput{
 		From: from.CanonicalName, Type: typ, To: to.CanonicalName,
 		Why: in.Why, Author: in.Author, Confidence: in.Confidence,

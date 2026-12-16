@@ -104,8 +104,9 @@ records a confirmation, which is how a claim keeps its freshness. For an entity,
 re-`remember` it by name alone — passing a reworded summary replaces the one
 stored, and a paraphrase is not an improvement.
 
-`neighbor_queue` lists near pairs nobody has decided about, and `review_pair`
-records the decision: merge, dismiss, contradicts or link. Every one needs a why,
+`neighbor_queue` lists near pairs nobody has decided about, `cross_scope_queue`
+lists the same name current in two projects, and `review_pair` records the
+decision for either: merge, dismiss, contradicts or link. Every one needs a why,
 and no pair is merged for you. State a `confidence` when you link one, low when
 you are proposing rather than asserting.
 
