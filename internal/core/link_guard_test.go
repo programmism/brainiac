@@ -43,6 +43,32 @@ func TestLinkRejectsReservedVerbs(t *testing.T) {
 	}
 }
 
+// Capture writes the endpoint summaries before the edge, so the verb has to be
+// refused before any of that happens.
+func TestCaptureRejectsReservedVerbsBeforeWriting(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	_, err := c.Capture(ctx, CaptureInput{
+		LinkInput:   LinkInput{From: "PlanB", Type: "replaces", To: "PlanA", Why: "x"},
+		FromSummary: "the new plan", ToSummary: "the old plan",
+	})
+	var reserved ErrReservedRelation
+	if !errors.As(err, &reserved) || reserved.Op != "supersede" {
+		t.Fatalf("capture err = %v; want ErrReservedRelation advising supersede", err)
+	}
+	for _, name := range []string{"PlanA", "PlanB"} {
+		node, err := store.GetNodeByCanonicalName(ctx, pool, name)
+		if err != nil {
+			t.Fatalf("get %s: %v", name, err)
+		}
+		if node != nil {
+			t.Errorf("a refused capture left %s behind", name)
+		}
+	}
+}
+
 // Supersede writes its own edge and must keep working: the guard belongs to the
 // link path, not to the operation it points callers at.
 func TestSupersedeStillRecordsItsEdge(t *testing.T) {

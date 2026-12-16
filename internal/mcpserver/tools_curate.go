@@ -42,8 +42,8 @@ type conflictDTO struct {
 	ToA    string `json:"to_a"`
 	ToB    string `json:"to_b"`
 	EdgeA  string `json:"edge_a"`
-	EdgeB  string `json:"edge_b,omitempty"`
-	Reason string `json:"reason,omitempty"`
+	EdgeB  string `json:"edge_b"`
+	Reason string `json:"reason"`
 }
 type rollupCandidateDTO struct {
 	NodeID    string `json:"node_id"`

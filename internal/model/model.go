@@ -172,7 +172,8 @@ type Edge struct {
 	// AssertedAt is when the relationship was asserted, which is the write time
 	// unless a caller supplied the date the claim was actually made — an edge
 	// read out of a document states a fact from the document's date, not the
-	// import's. Freshness ages from this, never from CreatedAt.
+	// import's. Recorded for a freshness rule that reads it; the ageing sweep
+	// still uses its own.
 	AssertedAt      time.Time  `json:"asserted_at"`
 	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
 	// Trust is TrustUntrusted for an edge the extractor derived from untrusted

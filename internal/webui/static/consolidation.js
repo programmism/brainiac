@@ -63,10 +63,17 @@ function renderConsolidation(report) {
       const names = g.nodes.map(n => esc(n.name) + ' ' + scopeBadge(n.scope || 'global'));
       return '<div class="edge">' + names.join(' ↔ ') + '</div>';
     }],
-    ['conflicts', 'Conflicts', 'The same source and relationship point to different targets. If they conflict, keep the correct one to retire the other.', c =>
-      `<div class="edge"><span class="name">${esc(c.from)}</span> —${esc(c.type)}→ ${esc(c.to_a)} <span class="meta">vs</span> ${esc(c.to_b)}` +
-      ` <button${disabled} onclick="reviewConsolidationEdge('${c.edge_b}','retire')">Keep « ${esc(c.to_a)} »</button>` +
-      ` <button${disabled} onclick="reviewConsolidationEdge('${c.edge_a}','retire')">Keep « ${esc(c.to_b)} »</button></div>`],
+    ['conflicts', 'Conflicts', 'Either an edge that states a disagreement, or a one-target relationship with two targets. For the latter, keep the correct one to retire the other.', c => {
+      // An asserted conflict is one edge: there is no losing side to keep, and
+      // retiring it would discard the statement rather than resolve it.
+      if (!c.edge_b) {
+        return `<div class="edge"><span class="name">${esc(c.from)}</span> —${esc(c.type)}→ ${esc(c.to_a)}` +
+          ` <span class="meta">stated outright — resolve the two entities, not this edge</span></div>`;
+      }
+      return `<div class="edge"><span class="name">${esc(c.from)}</span> —${esc(c.type)}→ ${esc(c.to_a)} <span class="meta">vs</span> ${esc(c.to_b)}` +
+        ` <button${disabled} onclick="reviewConsolidationEdge('${c.edge_b}','retire')">Keep « ${esc(c.to_a)} »</button>` +
+        ` <button${disabled} onclick="reviewConsolidationEdge('${c.edge_a}','retire')">Keep « ${esc(c.to_b)} »</button></div>`;
+    }],
     ['splits', 'Split candidates', 'Check whether the entity represents several things. Route its edges with kb split.', s =>
       `<div class="edge"><span class="name">${esc(s.node.canonical_name)}</span> <code>${esc(s.node.id)}</code></div>`],
     ['aging', 'Aging edges', 'Relationships overdue for confirmation.', e => edge(e, true)],

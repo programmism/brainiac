@@ -22,10 +22,10 @@ type Conflict struct {
 	ToB  string `json:"to_b"`
 	// EdgeB is empty when the conflict is asserted by a single edge.
 	EdgeA string `json:"edge_a"`
-	EdgeB string `json:"edge_b,omitempty"`
+	EdgeB string `json:"edge_b"`
 	// Reason says why this pair is a conflict: store.ConflictOneTarget (the
 	// relationship holds one target) or store.ConflictAsserted (an edge says so).
-	Reason string `json:"reason,omitempty"`
+	Reason string `json:"reason"`
 }
 
 // SplitCandidate is a node whose edges contradict — a possible conflation of two
@@ -159,7 +159,8 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	}
 
 	splits := make([]SplitCandidate, 0, len(splitIDs))
-	for _, id := range splitIDs {
+	for _, row := range splitIDs {
+		id := row.NodeID
 		node, err := store.GetNodeByID(ctx, c.pool, id)
 		if err != nil {
 			return nil, fmt.Errorf("load split candidate: %w", err)

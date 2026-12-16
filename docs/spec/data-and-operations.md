@@ -31,7 +31,8 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
 - **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
   superseded_at, created_at, asserted_at, last_confirmed_at`. `asserted_at` is when the claim was
   **made** — `link` defaults it to the write time and a caller may backdate it to a dated source;
-  a repeat is a confirmation and never moves it. Freshness ages from it, never from `created_at`. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
+  a repeat is a confirmation and never moves it. Recorded, not yet read: the ageing sweep still uses
+  its existing rule. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
   matching column on `nodes`) is the **valid-time** stamp — set when the row flips to historical — that lets
   memory be queried *as of* a past date (#200); NULL for current rows and for rows retired before valid-time
   existed.

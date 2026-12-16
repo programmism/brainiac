@@ -34,16 +34,14 @@ func rankMergeGroups(exact [][]model.Node, semantic []store.SemanticMergeCandida
 	return exact
 }
 
-func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []string) {
+func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []store.SplitRow) {
 	type relation struct{ from, kind string }
 	byRelation := make(map[relation]int)
-	bySource := make(map[string]int)
 	for _, conflict := range conflicts {
 		if conflict.Reason == store.ConflictAsserted {
-			continue // one edge, not a pair: it implicates no node in a split
+			continue // one edge, not a pair, so it says nothing about fan-out
 		}
 		byRelation[relation{conflict.FromID, conflict.Type}]++
-		bySource[conflict.FromID]++
 	}
 	// Asserted conflicts come first — they are somebody's statement, not an
 	// inference. Within each kind, an isolated pair is easier to adjudicate
@@ -61,9 +59,11 @@ func rankConflictsAndSplits(conflicts []store.ConflictRow, splits []string) {
 			cmp.Compare(a.EdgeA, b.EdgeA), cmp.Compare(a.EdgeB, b.EdgeB),
 		)
 	})
-	// For splits, a node implicated in more pairs is the more consequential review.
-	slices.SortFunc(splits, func(a, b string) int {
-		return cmp.Or(cmp.Compare(bySource[b], bySource[a]), cmp.Compare(a, b))
+	// For splits, a node implicated in more pairs is the more consequential
+	// review. The count comes with the candidate: conflict detection reports a
+	// much narrower set, so borrowing its tally would rank most splits as zero.
+	slices.SortFunc(splits, func(a, b store.SplitRow) int {
+		return cmp.Or(cmp.Compare(b.Pairs, a.Pairs), cmp.Compare(a.NodeID, b.NodeID))
 	})
 }
 

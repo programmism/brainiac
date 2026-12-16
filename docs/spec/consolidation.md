@@ -72,7 +72,8 @@ The librarian pass is **mandatory, not optional** — skipping node dedup is the
 **Review order.** Within the merge section, normalized-name groups come first, larger groups first,
 followed by semantic pairs from closest to farthest. The oldest member of a normalized-name group is
 the proposed keeper. Conflict pairs from smaller source/type groups come before larger fan-outs, and
-split candidates with more conflicting pairs come first. Flagged and aging edges go oldest check first
+split candidates come first when the node has more repeated-type pairs of its own — a count the
+candidate carries, since conflict detection now reports a far narrower set. Flagged and aging edges go oldest check first
 (last confirmed, or created if never confirmed). Orphans with a summary or rollup come before bare
 nodes, newest first within each group. Rollups rank by current edge count, highest first. Stable IDs
 break ties. None of these priorities changes an approval or the age cutoff.

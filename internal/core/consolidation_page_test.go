@@ -38,9 +38,11 @@ func TestConsolidationRanksCandidates(t *testing.T) {
 		{FromID: "a", Type: "routes_to", EdgeA: "y", EdgeB: "z"},
 		{FromID: "b", Type: "routes_to", EdgeA: "a", EdgeB: "b"},
 	}
-	splits := []string{"a", "b"}
+	// The split candidate with more pairs of its own leads, whatever the
+	// conflict report says — the two now count different things.
+	splits := []store.SplitRow{{NodeID: "a", Pairs: 1}, {NodeID: "b", Pairs: 4}}
 	rankConflictsAndSplits(conflicts, splits)
-	if conflicts[0].FromID != "a" || conflicts[1].EdgeB != "b" || splits[0] != "b" {
+	if conflicts[0].FromID != "a" || conflicts[1].EdgeB != "b" || splits[0].NodeID != "b" {
 		t.Errorf("conflicts in order: %v, splits in order: %v", conflicts, splits)
 	}
 

@@ -18,7 +18,10 @@ An **asserted** conflict is an edge whose own type says the ends disagree (`cont
 It describes a single edge, so it carries no second target or edge id, and it leads the queue: a
 statement outranks an inference. Each row now carries the reason it was surfaced.
 
-Split candidates keep their existing rule for now and are still proposed from any repeated type.
+Split candidates keep their existing rule and are still proposed from any repeated type — a node with
+one type aimed at several targets may still conflate two entities, whatever the type's arity. Their
+ranking no longer borrows the conflict tally, which would now be zero for nearly all of them; each
+candidate carries its own pair count instead.
 
 ### 2026-12-16 — One relationship registry, with declared inverses
 

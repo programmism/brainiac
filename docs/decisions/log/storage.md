@@ -6,7 +6,8 @@ Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](.
 
 An edge read out of a dated source states a fact from that date, not from the import's, and ageing
 from the write time would call every backfilled claim fresh. Added `asserted_at` to `edges`, backfilled
-from `created_at`.
+from `created_at`. It is recorded, not yet read: the ageing sweep keeps its existing rule until the
+rule that reads it lands.
 
 It ships with its writer, which is the point: `link` always sets it — to the write time by default, or
 to the date a caller names — so the column cannot become another field nobody fills. A repeat of an

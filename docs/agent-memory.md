@@ -85,7 +85,9 @@ discriminators, summaries, and relationships. Apply `merge` only for confirmed
 duplicates in the same scope. Keep distinct entities separate and flag unclear
 matches for review.
 
-Use the repair that matches the evidence:
+Use the repair that matches the evidence. `link` refuses these verbs — writing
+`replaces` or `same_as` as a plain relationship would record half of what happened,
+so it names the operation instead:
 - `supersede` replaces an outdated decision and preserves its history.
 - `disambiguate` moves a whole node under one identity value, such as `env=prod`.
 - `merge` folds two nodes for the same entity in the same scope into one keeper.
@@ -93,6 +95,11 @@ Use the repair that matches the evidence:
   each relationship to the child it describes. Add identity axes when a real
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
+
+To record that two saved facts clash without retiring either yet, link them with
+`contradicts` (or `corrects`, when one supersedes the other's detail but both stand).
+The review queue reads those first. When a relationship comes from a dated source,
+pass `asserted_at` so it is not counted as asserted today.
 
 Before ending a substantive session, review what you saved. Check that every
 saved entity has a confirmed relationship. Add any missing links you can support
