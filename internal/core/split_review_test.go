@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func hasSplit(c *Core, ctx context.Context, t *testing.T, name string) bool {
+func hasSplit(ctx context.Context, t *testing.T, c *Core, name string) bool {
 	t.Helper()
 	rep, err := c.Consolidate(ctx, false)
 	if err != nil {
@@ -32,7 +32,7 @@ func TestSplitsSkipManyTargetTypes(t *testing.T) {
 	mustLink(ctx, t, c, "Gateway", "depends_on", "Catalogue")
 	mustLink(ctx, t, c, "Gateway", "requires", "Search") // an alias of the same type
 
-	if hasSplit(c, ctx, t, "Gateway") {
+	if hasSplit(ctx, t, c, "Gateway") {
 		t.Error("a declared many-target type must not make a split candidate")
 	}
 }
@@ -47,7 +47,7 @@ func TestSplitsStillAskAboutUndeclaredTypes(t *testing.T) {
 	mustLink(ctx, t, c, "Warehouse", "ships_via", "Truck")
 	mustLink(ctx, t, c, "Warehouse", "ships_via", "Rail")
 
-	if !hasSplit(c, ctx, t, "Warehouse") {
+	if !hasSplit(ctx, t, c, "Warehouse") {
 		t.Error("an undeclared repeated type should still be offered for review")
 	}
 }
@@ -69,12 +69,12 @@ func TestDismissedSplitSurvivesAnotherEdgeOfTheSameType(t *testing.T) {
 	if err := c.DismissSplit(ctx, node.Node.ID, "one depot, several carriers", "tester"); err != nil {
 		t.Fatalf("dismiss: %v", err)
 	}
-	if hasSplit(c, ctx, t, "Warehouse") {
+	if hasSplit(ctx, t, c, "Warehouse") {
 		t.Fatal("a dismissed node must leave the section")
 	}
 
 	mustLink(ctx, t, c, "Warehouse", "ships_via", "Barge")
-	if hasSplit(c, ctx, t, "Warehouse") {
+	if hasSplit(ctx, t, c, "Warehouse") {
 		t.Error("another target on an answered type must not re-open the question")
 	}
 }
@@ -98,7 +98,7 @@ func TestANewRepeatedTypeReopensADismissedSplit(t *testing.T) {
 
 	mustLink(ctx, t, c, "Warehouse", "staffed_by", "Night Shift")
 	mustLink(ctx, t, c, "Warehouse", "staffed_by", "Day Shift")
-	if !hasSplit(c, ctx, t, "Warehouse") {
+	if !hasSplit(ctx, t, c, "Warehouse") {
 		t.Error("a type the answer did not cover should bring the node back")
 	}
 }
