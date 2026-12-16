@@ -2,6 +2,25 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A project fact may point at a global entity
+
+`link` resolved both endpoints inside the caller's scope, so an agent working in a project could not
+point a project fact at a shared entity — a vendor, a standard, a tool stored once without a project.
+The global node was invisible to the call, a second node with the same name was created beside it, and
+the entity's neighbourhood split in two: half its relationships on the shared node, half on the clone.
+About a quarter of the link calls in a sampled run were this case.
+
+An endpoint is now looked for in the caller's scope first and globally second, and only then created.
+The project's own node always wins, so a project that has its own `Gateway` keeps meaning that one, and
+nothing resolves the other way: a global link never reaches into a project, because a global claim has
+no business borrowing one project's entity.
+
+This replaces the rule recorded on 2026-07-02 (#116) that `link` resolves and creates both endpoints
+within one scope. What it cost — a project fact that mentions a shared thing silently grew a private
+copy of it — outweighs what it bought. The risk it accepted in return is real and named here: a project
+that means something of its own by a name the global pool already uses, and has not yet saved it, will
+attach to the shared entity. The repair is `remember` in the project, which from then on wins. (#470)
+
 ### 2026-12-16 — `link` refuses the verbs that name an operation
 
 Writing `replaces` or `same_as` as an ordinary edge records half of what happened: the graph says a
