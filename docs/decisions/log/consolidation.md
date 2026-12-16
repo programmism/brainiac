@@ -2,6 +2,18 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A decided pair leaves the report
+
+The pair review recorded a decision and the near-pair queue honoured it, but the consolidation report
+did not: its merge candidates were computed without consulting `reviewed_pairs`, so a dismissed pair
+was listed again on the next pass and the librarian's count never moved however much reviewing was
+done. Reviewing that does not shorten the queue teaches a reviewer to stop reviewing.
+
+The report now drops the candidates somebody has answered, on both paths that produce them — the
+same-name groups and the near-duplicate pairs. A group of more than two stays while any of its pairs
+is still open: "are these one entity" is not answered until each pair is. The WebUI, the MCP tool and
+the CLI read the same report, so one place covers all three. (#476)
+
 ### 2026-12-16 — Cross-scope duplicates become a queue somebody can answer
 
 The detector reported groups of the same name living in different project scopes and stopped there.

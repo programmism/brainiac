@@ -28,6 +28,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [A decided pair leaves the report](consolidation.md#2026-12-16--a-decided-pair-leaves-the-report)
 - `2026-12-16` [Cross-scope duplicates become a queue somebody can answer](consolidation.md#2026-12-16--cross-scope-duplicates-become-a-queue-somebody-can-answer)
 - `2026-12-16` [Count the queue from the report, not from the page](consolidation.md#2026-12-16--count-the-queue-from-the-report-not-from-the-page)
 - `2026-12-16` [The librarian runs on a timer, and still decides nothing](consolidation.md#2026-12-16--the-librarian-runs-on-a-timer-and-still-decides-nothing)
