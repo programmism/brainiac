@@ -96,7 +96,9 @@ so it names the operation instead:
 - `merge` folds two nodes for the same entity in the same scope into one keeper.
 - `split` separates a node whose relationships belong to distinct entities. Route
   each relationship to the child it describes. Add identity axes when a real
-  conflation calls for them.
+  conflation calls for them. When the report offers a split candidate that is
+  simply a busy entity, say so with `dismiss_split` and a why: the node then
+  stops being listed for the relationship types it repeats today.
 If the repair tool is unavailable, report the proposed repair for operator review.
 
 Restating a relationship you relied on is not waste: `link` on one already there
