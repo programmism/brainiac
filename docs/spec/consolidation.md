@@ -105,7 +105,9 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    /api/edges/{id}/retire`, or CLI `kb retire-edge <id>`. Replacement, not deletion — recall still reaches
    the retired edge via history. Detection is automatic; resolution stays an explicit human action (#148).
 5. **Rollups** — a node with many edges gets a "current state of X" summary linking to detailed history;
-   creates the two reading levels (*what is now* over *how we got here*).
+   creates the two reading levels (*what is now* over *how we got here*). Writing one answers the
+   section: the node carries the time its rollup was written and is listed again only once it has an
+   edge newer than that (#481). A retired edge does not re-list it.
 
 The librarian pass is **mandatory, not optional** — skipping node dedup is the top failure mode (§11).
 

@@ -2,6 +2,20 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — A written rollup answers the report
+
+The rollup section listed every node with enough relationships and looked at nothing else, so writing
+a rollup changed nothing a reviewer could see and the same hubs came back on every pass. The merge
+candidates had just been taught to drop what somebody had answered; this is the same lesson one
+section over.
+
+A rollup is answered when it is written, and it goes out of date when the node gains a relationship
+it never saw. The node now carries the time its rollup was written and leaves the section until an
+edge newer than that exists. Retiring an edge also changes what the rollup should say and does not
+bring the node back: the time of a retirement lives on the edge, and the query sees only current
+ones. Rollups written before the column have no time and count as unanswered, which is the truth
+about them. (#481)
+
 ### 2026-12-16 — A decided pair leaves the report
 
 The pair review recorded a decision and the near-pair queue honoured it, but the consolidation report
