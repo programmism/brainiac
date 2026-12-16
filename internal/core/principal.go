@@ -133,6 +133,15 @@ func (c *Core) pinWrite(ctx context.Context, disc map[string]string) (map[string
 	return out, nil
 }
 
+// mayResolveGlobal reports whether the caller may resolve a link endpoint in the
+// global namespace. Layer 1 always may; a principal only when global is inside
+// its read wall, so a pinned tenant never attaches its claim to a shared entity
+// it cannot even see (#472).
+func (c *Core) mayResolveGlobal(ctx context.Context) bool {
+	p := PrincipalFrom(ctx)
+	return p == nil || contains(p.Read, "")
+}
+
 // visibleToPrincipal reports whether a single fetched node is inside the caller's
 // read wall — the post-filter for by-id/by-name lookups (the row is fetched but
 // withheld, so an id guess across the wall yields "not found", not a leak).

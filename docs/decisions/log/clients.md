@@ -8,12 +8,12 @@ Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](.
 point a project fact at a shared entity — a vendor, a standard, a tool stored once without a project.
 The global node was invisible to the call, a second node with the same name was created beside it, and
 the entity's neighbourhood split in two: half its relationships on the shared node, half on the clone.
-About a quarter of the link calls in a sampled run were this case.
 
 An endpoint is now looked for in the caller's scope first and globally second, and only then created.
 The project's own node always wins, so a project that has its own `Gateway` keeps meaning that one, and
 nothing resolves the other way: a global link never reaches into a project, because a global claim has
-no business borrowing one project's entity.
+no business borrowing one project's entity. A walled caller reaches global only when global is inside
+its read wall; a tenant that cannot see a shared entity cannot hang a claim on it either (#472).
 
 This replaces the rule recorded on 2026-07-02 (#116) that `link` resolves and creates both endpoints
 within one scope. What it cost — a project fact that mentions a shared thing silently grew a private
