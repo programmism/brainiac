@@ -2,6 +2,21 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — One nearest-neighbour computation, two consumers
+
+Associations are already in the embeddings that exist; what was missing was a place to compute them
+once. `core.Neighbors` is that place, with `k` and the distance ceiling as parameters rather than
+constants, and `core.NeighborPairs` folds the same result to unordered pairs for review.
+
+Two computations were the thing to avoid. Reading and curation would have drifted apart as soon as
+either tuned its own, and a reader would then be shown an association no reviewer had ever seen. The
+ceiling is deliberately loose at this layer — it bounds the work — and each consumer narrows it.
+
+A neighbour stays inside its node's identity scope, the rule the semantic merge pass already uses, and
+inside the caller's wall, so a hint cannot name a node the caller is not allowed to see. A node with no
+summary embedding has no neighbours and is nobody's. Nothing here writes an edge: a neighbour is a
+number, an edge is somebody's reason, and the two are never mixed.
+
 ### 2026-12-16 — A conflict needs an arity or an assertion
 
 Pairing every repeated source and type with two targets treated an ordinary fan-out as a

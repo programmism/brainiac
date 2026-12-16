@@ -51,6 +51,13 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
 > Layer-1 deployment can make those calls over MCP, the same as a person in the WebUI. Destructive
 > operations (erase, namespace deletion, retention sweep) remain CLI-only.
 
+4b. **Nearest neighbours** — `core.Neighbors` is the one place neighbours are computed, with `k` and
+   the distance ceiling as parameters. Reading and curation both call it; neither computes its own, or
+   the two would drift and a reader would see associations no reviewer ever did. Neighbours stay inside
+   the node's identity scope and inside the caller's wall, and a node without a summary embedding has
+   none. `core.NeighborPairs` is the same computation folded to unordered pairs, nearest first. A
+   neighbour is a measurement, never a relationship: an edge carries a reason, a neighbour a number.
+
 4. **Conflict detection** — surface contradictions for human resolution, carrying the edge ids and a
    `reason`. Two kinds: **asserted**, an edge whose type states the disagreement (`contradicts`,
    `corrects`) and which describes one edge only; and **one target**, two current edges of a
