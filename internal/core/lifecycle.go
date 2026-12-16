@@ -17,7 +17,8 @@ func (c *Core) FlagStale(ctx context.Context, edgeID string) error {
 	return err
 }
 
-// Confirm clears an edge's stale flag and refreshes its last_confirmed_at.
+// Confirm clears an edge's stale flag, refreshes its last_confirmed_at and
+// counts the confirmation: somebody saying "still true" restates the claim.
 func (c *Core) Confirm(ctx context.Context, edgeID string) error {
 	updated, err := store.ConfirmEdge(ctx, c.pool, edgeID)
 	if err == nil && updated > 0 {

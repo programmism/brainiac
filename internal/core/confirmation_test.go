@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/programmism/brainiac/internal/store"
 )
@@ -73,5 +74,62 @@ func TestRestatingARelationshipConfirmsIt(t *testing.T) {
 	}
 	if edges[0].LastConfirmedAt == nil {
 		t.Error("a restated relationship must carry its confirmation time")
+	}
+	// The endpoints were not restated, only the relationship between them.
+	if from.Confirmations != 0 {
+		t.Errorf("link must not confirm its endpoints, got %d", from.Confirmations)
+	}
+}
+
+// Replaying history is not restating it: an import carries the assertion time
+// it is replaying, so it must not count as a fresh confirmation.
+func TestReplayedAssertionIsNotAConfirmation(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	if _, err := c.Link(ctx, LinkInput{From: "A", Type: "depends_on", To: "B", Why: "x"}); err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	old := time.Now().Add(-90 * 24 * time.Hour)
+	if _, err := c.Link(ctx, LinkInput{From: "A", Type: "depends_on", To: "B", Why: "x", AssertedAt: old}); err != nil {
+		t.Fatalf("replay: %v", err)
+	}
+	from, err := store.GetNodeByCanonicalName(ctx, pool, "A")
+	if err != nil || from == nil {
+		t.Fatalf("get node: %v", err)
+	}
+	edges, err := store.ListEdgesFrom(ctx, pool, from.ID)
+	if err != nil || len(edges) != 1 {
+		t.Fatalf("expected one edge: %v %+v", err, edges)
+	}
+	if edges[0].Confirmations != 0 {
+		t.Errorf("a replayed assertion must not count as a confirmation, got %d", edges[0].Confirmations)
+	}
+}
+
+// Saying "still true" is the strongest restatement there is.
+func TestConfirmingAnEdgeCountsIt(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	e, err := c.Link(ctx, LinkInput{From: "A", Type: "depends_on", To: "B", Why: "x"})
+	if err != nil {
+		t.Fatalf("link: %v", err)
+	}
+	if err := c.Confirm(ctx, e.ID); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	from, err := store.GetNodeByCanonicalName(ctx, pool, "A")
+	if err != nil || from == nil {
+		t.Fatalf("get node: %v", err)
+	}
+	edges, err := store.ListEdgesFrom(ctx, pool, from.ID)
+	if err != nil || len(edges) != 1 {
+		t.Fatalf("expected one edge: %v %+v", err, edges)
+	}
+	if edges[0].Confirmations != 1 {
+		t.Errorf("kb confirm must count, got %d", edges[0].Confirmations)
 	}
 }

@@ -52,6 +52,9 @@ func (c *Config) applyEnvOverrides() {
 	if v := os.Getenv("SYNC_INTERVAL"); v != "" {
 		c.Ingest.SyncInterval = v
 	}
+	if v := os.Getenv("CURATE_INTERVAL"); v != "" {
+		c.Curate.Interval = v
+	}
 	if v := os.Getenv("INGEST_PRUNE_DELETED"); v != "" {
 		c.Ingest.PruneDeleted = v == "true" || v == "1"
 	}

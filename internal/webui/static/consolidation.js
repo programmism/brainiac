@@ -77,7 +77,7 @@ function renderConsolidation(report) {
     ['splits', 'Split candidates', 'Check whether the entity represents several things. Route its edges with kb split.', s =>
       `<div class="edge"><span class="name">${esc(s.node.canonical_name)}</span> <code>${esc(s.node.id)}</code></div>`],
     ['aging', 'Faded relationships', 'Freshness has fallen below the review mark: a decision keeps its freshness far longer than an observation, and each restatement stretches it.', e =>
-      `<div class="freshness"><span class="meta">${e.freshness.toFixed(2)}</span></div>` + edge(e, true)],
+      `<span class="meta">${(e.freshness ?? 0).toFixed(2)}</span> ` + edge(e, true)],
     ['orphans', 'Orphan nodes', 'Entities without current relationships.', n =>
       `<div class="edge"><span class="name">${esc(n.canonical_name)}</span> <span class="meta">${esc(n.type)}</span></div>`],
     ['rollups', 'Rollup candidates', 'Entities with enough relationships for a current-state summary.', r =>

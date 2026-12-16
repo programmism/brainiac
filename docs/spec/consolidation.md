@@ -65,7 +65,9 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    Each restatement stretches the half-life (`×(1 + log₂(1 + confirmations))`), so an often-repeated
    claim outlives a one-off. Below `core.StaleFreshness` (0.5) the relationship is listed for review.
    An age cutoff could say only "older than N": every edge crossed it on the same schedule whatever it
-   claimed, and the whole backlog arrived at once. Half-lives live in the relationship registry (§2),
+   claimed, and the whole backlog arrived at once. An undeclared type with no restatements still reaches
+   the mark at exactly that old cutoff — until the vocabulary and the confirmations are there, the gain
+   is the ordering rather than a shorter queue. Half-lives live in the relationship registry (§2),
    one place, and are read at query time.
 
 4a. **Pair review** — the curation consumer of §8's neighbour computation. `core.NeighborQueue` lists
@@ -102,6 +104,14 @@ candidate carries, since conflict detection now reports a far narrower set. Flag
 relationships go least fresh first (§5). Orphans with a summary or rollup come before bare
 nodes, newest first within each group. Rollups rank by current edge count, highest first. Stable IDs
 break ties. None of these priorities changes an approval or the age cutoff.
+
+**On a timer.** `CURATE_INTERVAL` runs the librarian pass in the server and logs what it found. It is
+**off by default and proposes only**: a merge, a retirement or a split changes what the memory claims,
+and a timer has no basis for any of those. The one write a pass makes is re-flagging edges whose source
+changed, which records a fact about the source rather than a judgement about the claim. Turning it on
+had to wait for freshness (§5): under a boolean age cutoff the first automatic pass would have emptied
+the accumulated backlog into one unranked queue. The first pass over an unswept corpus is long anyway —
+a backlog to work through, not that day's faults.
 
 **Running it.** `core.Consolidate()` proposes; it never auto-applies. `core.ConsolidatePage()` applies
 the same zero-based offset and limit to each ranked section. The default limit is 10 when paging, with

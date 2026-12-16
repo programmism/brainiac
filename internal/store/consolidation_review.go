@@ -119,7 +119,7 @@ func FindStaleEdges(ctx context.Context, db DBTX) ([]model.Edge, error) {
 // and slowed by how often it has been restated.
 type EdgeFreshness struct {
 	model.Edge
-	Freshness float64
+	Freshness float64 `json:"freshness"`
 }
 
 // FindStaleByFreshness returns current, not-already-flagged edges whose

@@ -96,9 +96,10 @@ so it names the operation instead:
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
 
-Saving something the memory already holds is not waste: it records a confirmation,
-which is how a fact earns its freshness. Save what you relied on, even when it is
-already there.
+Restating a relationship you relied on is not waste: `link` on one already there
+records a confirmation, which is how a claim keeps its freshness. For an entity,
+re-`remember` it by name alone — passing a reworded summary replaces the one
+stored, and a paraphrase is not an improvement.
 
 `neighbor_queue` lists near pairs nobody has decided about, and `review_pair`
 records the decision: merge, dismiss, contradicts or link. Every one needs a why,

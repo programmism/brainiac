@@ -100,6 +100,45 @@ func TestReviewPairOutcomes(t *testing.T) {
 	}
 }
 
+func TestReviewPairMerges(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	keep, drop := twoNodes(ctx, t, c, "Rate Limiter", "RateLimiter")
+	if err := c.ReviewPair(ctx, PairReviewInput{
+		AID: keep, BID: drop, Outcome: PairOutcomeMerge, KeepID: keep,
+		Why: "the same component, written twice", Author: "curator",
+	}); err != nil {
+		t.Fatalf("merge outcome: %v", err)
+	}
+	gone, err := store.GetNodeByID(ctx, pool, drop)
+	if err != nil {
+		t.Fatalf("read the merged node: %v", err)
+	}
+	if gone != nil && gone.Status == "current" {
+		t.Error("the node named as the duplicate should not still be current")
+	}
+	survivor, err := store.GetNodeByID(ctx, pool, keep)
+	if err != nil || survivor == nil {
+		t.Fatalf("the survivor must remain: %v", err)
+	}
+	// The decision is recorded even though one of its nodes is now historical.
+	decided, err := store.ReviewedPairs(ctx, pool, []string{min2(keep, drop)}, []string{max2(keep, drop)})
+	if err != nil || len(decided) != 1 {
+		t.Fatalf("the merge decision was not recorded: %v %v", err, decided)
+	}
+	queue, err := c.NeighborQueue(ctx, 50, 2.0)
+	if err != nil {
+		t.Fatalf("queue: %v", err)
+	}
+	for _, p := range queue {
+		if (p.AID == keep && p.BID == drop) || (p.AID == drop && p.BID == keep) {
+			t.Errorf("a merged pair must not come back: %+v", p)
+		}
+	}
+}
+
 // A decided pair, and a pair a recorded edge already joins, are not questions.
 func TestNeighborQueueSkipsDecidedAndLinked(t *testing.T) {
 	c, pool := newTestCore(t)

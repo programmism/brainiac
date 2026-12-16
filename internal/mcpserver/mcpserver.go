@@ -168,7 +168,7 @@ func addOperatorTools(s *mcp.Server, c *core.Core, opts Options) {
 		Description: "Run the librarian pass. Review same-scope merge candidates, conflicts, stale and aging edges, orphans, splits and rollups. Cross-scope duplicates are informational only. Apply reviewed proposals with merge, split, edge_status, rollup or supersede.",
 	}, consolidateTool(c))
 
-	mcp.AddTool(s, &mcp.Tool{
+	addReadTool(s, c, &mcp.Tool{
 		Name:        "neighbor_queue",
 		Description: "List entity pairs that sit close together by embedding distance but have no recorded relationship and no decision yet. A queue of questions, not findings: each pair is a number until somebody says what it means.",
 	}, neighborQueueTool(c))

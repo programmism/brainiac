@@ -2,6 +2,24 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — The librarian runs on a timer, and still decides nothing
+
+Nothing ran the regular pass, so the review queue only ever grew. `CURATE_INTERVAL` now runs it in the
+server and logs the queue it found.
+
+Off by default, and proposing only. A merge, a retirement or a split changes what the memory claims,
+and a timer has no basis for any of those; the single write a pass makes is re-flagging edges whose
+source changed, which records a fact about the source rather than a judgement about the claim. Nothing
+destructive runs unattended, and the destructive sweeps stay CLI-only as before.
+
+Shipping it switched off is the point. Under the old boolean age cutoff the first automatic pass would
+have emptied the whole accumulated backlog into one unranked queue and "stale" would have stopped
+meaning anything — which is why freshness had to land first. Even now the first pass over a corpus
+nobody has swept is long, and both the log line and the docs say to read it as a backlog.
+
+First-pass work that no detector covers, for whoever turns it on: entities that contradict each other
+yet are both current, and supersedes that were started and never finished.
+
 ### 2026-12-16 — Freshness decays; it does not expire at 180 days
 
 The staleness sweep asked one question: is this older than 180 days. Every edge in a corpus crosses
@@ -17,6 +35,12 @@ nobody has mentioned since. Below 0.5 it is listed for review, least fresh first
 Half-lives live in the relationship registry, next to inverses and arity, and are read at query time —
 the vocabulary stays in the core, the stored type strings are untouched, and three bands beat per-type
 guesswork nobody could defend.
+
+What this does not fix yet: a type the registry does not declare gets the observation half-life, and an
+edge nobody has restated gets no stretch, so such an edge still crosses the review mark at exactly the
+old cutoff. Most of a corpus looks like that until the declared vocabulary is in use, which means the
+immediate gain is the ordering — least fresh first — rather than a smaller queue. The queue shrinks as
+the vocabulary and the confirmations arrive, not on the day this lands.
 
 Age now counts from the assertion rather than the row's creation, which is what the two columns were
 separated for. This had to land before any automatic cleanup: a scheduler acting on "older than N"

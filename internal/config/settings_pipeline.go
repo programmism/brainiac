@@ -50,6 +50,27 @@ func (c *Config) SyncInterval() time.Duration {
 	return d
 }
 
+// CurateConfig controls the background librarian pass (the cleanup scheduler).
+//
+// Off unless Interval is set, deliberately and by default. A pass is read-only
+// apart from re-flagging edges whose source changed: it proposes and logs, and
+// it applies nothing. Deciding what to merge, retire or split stays a person's
+// job, so nothing destructive ever runs on a timer.
+type CurateConfig struct {
+	// Interval as a Go duration string (e.g. "24h"); empty keeps it off.
+	Interval string `yaml:"interval,omitempty"`
+}
+
+// CurateInterval returns the parsed librarian-pass interval, or 0 — which keeps
+// the scheduler off — when it is unset or unparseable.
+func (c *Config) CurateInterval() time.Duration {
+	d, err := time.ParseDuration(c.Curate.Interval)
+	if err != nil {
+		return 0
+	}
+	return d
+}
+
 // OCRConfig enables the opt-in OCR fallback for scanned/image-only PDFs (#356).
 // Off by default (pluggability): only when Enabled and an external Command is set
 // does an image-only PDF get OCR'd. Command is invoked as `<command> <pdf-file>

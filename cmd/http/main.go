@@ -171,6 +171,14 @@ func run() error {
 		go autoSync(shutdownCtx, c, cfg, d)
 	}
 
+	// Optional background librarian pass: opt-in via CURATE_INTERVAL, proposes and
+	// logs the review queue on a timer and applies nothing. Off by default — the
+	// queue is for a person to read, and the first pass over a corpus nobody has
+	// swept is long.
+	if d := cfg.CurateInterval(); d > 0 {
+		go autoCurate(shutdownCtx, c, d)
+	}
+
 	// Optional filesystem watch (#436): opt-in via WATCH_MARKDOWN, re-ingests the
 	// markdown dirs on change instead of waiting for the next auto-import tick. Off
 	// by default. The startup sweep is left to autoImport when that is also on, so
