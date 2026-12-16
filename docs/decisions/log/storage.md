@@ -2,6 +2,19 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — `asserted_at` on an edge, with its writer
+
+An edge read out of a dated source states a fact from that date, not from the import's, and ageing
+from the write time would call every backfilled claim fresh. Added `asserted_at` to `edges`, backfilled
+from `created_at`.
+
+It ships with its writer, which is the point: `link` always sets it — to the write time by default, or
+to the date a caller names — so the column cannot become another field nobody fills. A repeat of an
+existing edge is a confirmation, not a fresh claim, so it refreshes `last_confirmed_at` and leaves
+`asserted_at` where it was; only a caller naming a date corrects it. Exposed on the MCP `link` tool and
+`kb link --asserted-at`, both RFC 3339, and a malformed value is rejected rather than quietly recorded
+as now.
+
 ### 2026-12-10 — Rebuild node vectors from stored summaries
 
 `kb reembed --nodes` refreshes summary vectors using the configured document embedding path,

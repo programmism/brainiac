@@ -158,18 +158,23 @@ func ScopeLabel(disc map[string]string) string {
 // Edge is a relationship in the curated graph. Why + provenance + author are
 // what make this a memory of decisions, not a fact dump.
 type Edge struct {
-	ID              string         `json:"id"`
-	FromID          string         `json:"from_id"`
-	ToID            string         `json:"to_id"`
-	Type            string         `json:"type"`
-	Why             string         `json:"why,omitempty"`
-	SourceURI       string         `json:"source_uri,omitempty"`
-	SourceLocator   map[string]any `json:"source_locator,omitempty"`
-	Author          string         `json:"author,omitempty"`
-	Status          Status         `json:"status"`
-	FlaggedStale    bool           `json:"flagged_stale"`
-	CreatedAt       time.Time      `json:"created_at"`
-	LastConfirmedAt *time.Time     `json:"last_confirmed_at,omitempty"`
+	ID            string         `json:"id"`
+	FromID        string         `json:"from_id"`
+	ToID          string         `json:"to_id"`
+	Type          string         `json:"type"`
+	Why           string         `json:"why,omitempty"`
+	SourceURI     string         `json:"source_uri,omitempty"`
+	SourceLocator map[string]any `json:"source_locator,omitempty"`
+	Author        string         `json:"author,omitempty"`
+	Status        Status         `json:"status"`
+	FlaggedStale  bool           `json:"flagged_stale"`
+	CreatedAt     time.Time      `json:"created_at"`
+	// AssertedAt is when the relationship was asserted, which is the write time
+	// unless a caller supplied the date the claim was actually made — an edge
+	// read out of a document states a fact from the document's date, not the
+	// import's. Freshness ages from this, never from CreatedAt.
+	AssertedAt      time.Time  `json:"asserted_at"`
+	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
 	// Trust is TrustUntrusted for an edge the extractor derived from untrusted
 	// chunk text (#367) — surfaced on recall so a client treats the relationship as
 	// data to weigh, not fact. TrustTrusted (default) for chat-captured edges.

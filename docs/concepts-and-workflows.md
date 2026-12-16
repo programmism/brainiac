@@ -109,7 +109,7 @@ for the rest, two targets are simply two facts.
 Some verbs read like relationships but name an **operation**: `supersedes` / `replaces` belong to
 `supersede`, `same_as` / `duplicate_of` to `merge`, `retires` to `retire-edge`. Writing one as a
 plain edge loses what the operation also does — retiring the replaced node, keeping the merged
-one's aliases — so reach for the operation instead.
+one's aliases — so `link` refuses them and names the operation to use instead.
 
 Case and separators are **normalized on write** (#156): `writes-to`, `writesTo`, `Writes To` all fold into
 `writes_to`. That fold is intentionally shallow — it never merges *synonyms*, so `publishes_to` stays

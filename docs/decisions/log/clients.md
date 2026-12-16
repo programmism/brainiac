@@ -2,6 +2,18 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — `link` refuses the verbs that name an operation
+
+Writing `replaces` or `same_as` as an ordinary edge records half of what happened: the graph says a
+replacement occurred while both sides stay current, and a merge leaves two live nodes. `link` now
+refuses the reserved verbs from the relationship registry and names the operation that records them
+properly — `supersede`, `merge`, `retire_edge`. The refusal writes nothing, not even the endpoints a
+link would otherwise create.
+
+The guard sits on the link path only. `supersede` writes its own edge directly, as does `import`, which
+restores an export and must not re-judge history. Extraction writes directly too, so extractor output
+is not guarded here.
+
 ### 2026-12-11 — Keep agent memory writes linked
 
 The pasteable agent instructions use a stable project name across checkouts, record an evidenced

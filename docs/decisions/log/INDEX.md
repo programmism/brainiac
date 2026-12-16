@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-16` [`link` refuses the verbs that name an operation](clients.md#2026-12-16--link-refuses-the-verbs-that-name-an-operation)
 - `2026-12-11` [Keep agent memory writes linked](clients.md#2026-12-11--keep-agent-memory-writes-linked)
 - `2026-12-06` [Content lint for machine- and account-specific values (#463)](clients.md#2026-12-06--content-lint-for-machine--and-account-specific-values-463)
 - `2026-12-05` [Every file under the cap: the allow-list is down to the WebUI bundle (#454)](clients.md#2026-12-05--every-file-under-the-cap-the-allow-list-is-down-to-the-webui-bundle-454)
@@ -205,6 +206,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Storage & scale
 
+- `2026-12-16` [`asserted_at` on an edge, with its writer](storage.md#2026-12-16--asserted_at-on-an-edge-with-its-writer)
 - `2026-12-10` [Rebuild node vectors from stored summaries](storage.md#2026-12-10--rebuild-node-vectors-from-stored-summaries)
 - `2026-07-19` [Declarative table partitioning rejected; keep partial indexes + compaction (#418, scale](storage.md#2026-07-19--declarative-table-partitioning-rejected-keep-partial-indexes--compaction-418-scale)
 - `2026-07-18` [`kb compact` maintenance command; declarative partitioning deferred (#385, scale P2)](storage.md#2026-07-18--kb-compact-maintenance-command-declarative-partitioning-deferred-385-scale-p2)

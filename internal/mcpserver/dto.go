@@ -57,6 +57,7 @@ type linkIn struct {
 	To             string            `json:"to" jsonschema:"target entity canonical name"`
 	Why            string            `json:"why" jsonschema:"the rationale — why it is this way"`
 	SourceURI      string            `json:"source_uri,omitempty" jsonschema:"provenance: file, PR, page, thread"`
+	AssertedAt     string            `json:"asserted_at,omitempty" jsonschema:"when the claim was made (RFC 3339), for a relationship read out of a dated source; defaults to now"`
 	Author         string            `json:"author,omitempty"`
 	Project        string            `json:"project,omitempty" jsonschema:"the project both endpoints belong to (scopes their identity); omit for universal/global entities"`
 	Discriminators map[string]string `json:"discriminators,omitempty" jsonschema:"extra identity axes beyond project (e.g. env, client) applied to both endpoints; keys/values must not contain ';' or '='"`

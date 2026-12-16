@@ -29,7 +29,9 @@ Three tables; vectors and graph in the same Postgres. Full DDL in `migrations/` 
   serialization (sorted `k=v;` pairs, written by the app) and keys idempotent upsert + dedup, so same-named
   entities in different projects stay distinct while universal ones accrue globally (#117, §12).
 - **`edges` (Layer 2)** — `id, from_id, to_id, type, why, source_uri, source_locator, author, status,
-  superseded_at, created_at, last_confirmed_at`. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
+  superseded_at, created_at, asserted_at, last_confirmed_at`. `asserted_at` is when the claim was
+  **made** — `link` defaults it to the write time and a caller may backdate it to a dated source;
+  a repeat is a confirmation and never moves it. Freshness ages from it, never from `created_at`. FK indexes on `from_id`/`to_id`. `superseded_at` (and the
   matching column on `nodes`) is the **valid-time** stamp — set when the row flips to historical — that lets
   memory be queried *as of* a past date (#200); NULL for current rows and for rows retired before valid-time
   existed.
@@ -41,7 +43,10 @@ memory of *decisions*, not a fact dump.
 its arity. It is read-time only — `link` stores the type string it was given — and open: an undeclared
 type is a valid edge that simply has no inverse and is never paired as a contradiction. Only types
 declared to hold one target per source can contradict. Verbs that name an operation (`supersedes`,
-`same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation.
+`same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation and
+`link` **refuses** them, naming the operation to use. The refusal writes nothing, not even the
+endpoints. Operations themselves (and import, which restores an export) write their edges directly and
+are unaffected.
 
 **Supersession, not deletion:** changed decisions add a `supersedes` edge and mark the old node/edge
 `status='historical'`. "Why we changed our minds" is the most valued content for onboarding.
