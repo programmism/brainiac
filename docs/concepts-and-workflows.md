@@ -148,6 +148,13 @@ two facts, not a contradiction. Spellings of one type pair with each other (`bel
 **Action:** keep the correct one; retire the other with `kb retire-edge <id>` (WebUI: **keep « X »**).
 The retired edge goes `historical` — still reachable via `recall` history, not deleted.
 
+### Faded relationships
+A relationship whose claim has lost half its freshness without being restated. Freshness counts from
+the last confirmation, halves over a half-life set by what the relationship claims (an observation
+fades fastest, a decision slowest), and each restatement stretches it. **Action:** `kb confirm <id>`
+if it still holds, `kb retire-edge <id>` if it does not. Not a finding — a claim nobody has vouched
+for in a while.
+
 ### Near pairs (`kb pairs`)
 Two entities whose summaries sit close together, with no recorded relationship and no decision yet.
 A **question**, not a finding: the distance says they are similar and nothing else. **Action:**

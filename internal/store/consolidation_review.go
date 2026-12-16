@@ -4,7 +4,6 @@ package store
 
 import (
 	"context"
-	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 )
@@ -115,30 +114,62 @@ func FindStaleEdges(ctx context.Context, db DBTX) ([]model.Edge, error) {
 	return edges, rows.Err()
 }
 
-// FindAgingEdges returns current, not-already-flagged edges last confirmed (or, if
-// never confirmed, created) before cutoff — the time-based staleness sweep (#263).
-// The source-change staleness path (FlagStaleBySource) only fires when a source
-// chunk changes, so chat-captured edges (no source_uri) and edges whose source
-// vanished never age out; this catches them by age.
-func FindAgingEdges(ctx context.Context, db DBTX, cutoff time.Time) ([]model.Edge, error) {
-	rows, err := db.Query(ctx, `SELECT `+edgeCols+` FROM edges
-		WHERE status = 'current' AND flagged_stale = false
-		  AND COALESCE(last_confirmed_at, created_at) < $1
-		ORDER BY COALESCE(last_confirmed_at, created_at)`, cutoff)
+// EdgeFreshness is an edge and how fresh its claim still is: 1 right after it
+// was asserted or confirmed, halving every half-life for its relationship type,
+// and slowed by how often it has been restated.
+type EdgeFreshness struct {
+	model.Edge
+	Freshness float64
+}
+
+// FindStaleByFreshness returns current, not-already-flagged edges whose
+// freshness has fallen below the threshold, least fresh first.
+//
+// It replaces a boolean cutoff on age. An age cutoff says only "older than N"
+// — every edge in a corpus crosses it on the same schedule whatever it claims,
+// and the whole backlog arrives at once. Freshness decays instead: age counts
+// from the last confirmation, each relationship type has its own half-life, and
+// restatements stretch it, so an often-restated decision outlives a one-off
+// observation.
+//
+// The source-change path (FlagStaleBySource) only fires when a source chunk
+// changes, so chat-captured edges and edges whose source vanished never age out
+// that way; this is what catches them.
+//
+// The caller passes the spellings and their half-lives in days, and the default
+// for a type that declares none.
+func FindStaleByFreshness(ctx context.Context, db DBTX, threshold, defaultDays float64, spellings []string, days []float64) ([]EdgeFreshness, error) {
+	rows, err := db.Query(ctx, `
+		SELECT `+edgeCols+`, freshness FROM (
+			SELECT e.*, power(
+				0.5,
+				(EXTRACT(EPOCH FROM (now() - COALESCE(e.last_confirmed_at, e.asserted_at))) / 86400.0)
+				/ (COALESCE(h.days, $2) * (1 + ln(1 + e.confirmations) / ln(2)))
+			) AS freshness
+			FROM edges e
+			LEFT JOIN unnest($3::text[], $4::float8[]) AS h(raw, days) ON e.type = h.raw
+			WHERE e.status = 'current' AND e.flagged_stale = false
+		) scored
+		WHERE freshness < $1
+		ORDER BY freshness, id`, threshold, defaultDays, spellings, days)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var edges []model.Edge
+	var out []EdgeFreshness
 	for rows.Next() {
-		e, err := scanEdge(rows)
+		var f EdgeFreshness
+		e, err := scanEdge(rowScannerFunc(func(dest ...any) error {
+			return rows.Scan(append(dest, &f.Freshness)...)
+		}))
 		if err != nil {
 			return nil, err
 		}
-		edges = append(edges, e)
+		f.Edge = e
+		out = append(out, f)
 	}
-	return edges, rows.Err()
+	return out, rows.Err()
 }
 
 // FindOrphanNodes returns current nodes with no current edge on either end (#263)

@@ -96,3 +96,12 @@ func rankRollups(rollups []store.RollupCandidate) {
 		return cmp.Or(cmp.Compare(b.EdgeCount, a.EdgeCount), cmp.Compare(a.NodeID, b.NodeID))
 	})
 }
+
+// rankByFreshness puts the least fresh first. The query already orders by the
+// score; sorting here keeps ranking in the core, where it belongs, and makes
+// the tie-break explicit.
+func rankByFreshness(edges []store.EdgeFreshness) {
+	slices.SortFunc(edges, func(a, b store.EdgeFreshness) int {
+		return cmp.Or(cmp.Compare(a.Freshness, b.Freshness), cmp.Compare(a.ID, b.ID))
+	})
+}

@@ -27,6 +27,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-16` [Freshness decays; it does not expire at 180 days](consolidation.md#2026-12-16--freshness-decays-it-does-not-expire-at-180-days)
 - `2026-12-16` [Pair review, and where `confidence` comes from](consolidation.md#2026-12-16--pair-review-and-where-confidence-comes-from)
 - `2026-12-16` [One nearest-neighbour computation, two consumers](consolidation.md#2026-12-16--one-nearest-neighbour-computation-two-consumers)
 - `2026-12-16` [A conflict needs an arity or an assertion](consolidation.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)

@@ -2,6 +2,26 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-16 — Freshness decays; it does not expire at 180 days
+
+The staleness sweep asked one question: is this older than 180 days. Every edge in a corpus crosses
+that line on the same schedule whatever it claims and however often anybody restated it, so the whole
+backlog arrives at once and "stale" stops meaning anything.
+
+Freshness replaces it. A claim is worth 1 when asserted or last confirmed and halves over a half-life
+that depends on what it claims: 180 days for an observation about how something behaves, 365 for
+structure, 730 for a decision, which stands until something replaces it rather than until it ages out.
+Restatements stretch the half-life logarithmically, so a claim people keep repeating outlives one
+nobody has mentioned since. Below 0.5 it is listed for review, least fresh first.
+
+Half-lives live in the relationship registry, next to inverses and arity, and are read at query time —
+the vocabulary stays in the core, the stored type strings are untouched, and three bands beat per-type
+guesswork nobody could defend.
+
+Age now counts from the assertion rather than the row's creation, which is what the two columns were
+separated for. This had to land before any automatic cleanup: a scheduler acting on "older than N"
+would have swept decisions and observations with the same broom.
+
 ### 2026-12-16 — Pair review, and where `confidence` comes from
 
 The curation consumer of the shared neighbour computation: a queue of near pairs that no current edge

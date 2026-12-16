@@ -55,6 +55,13 @@ type splitCandidateDTO struct {
 	Edges []edgeRefDTO `json:"edges"`
 }
 
+// agingEdgeDTO is an edge with how fresh its claim still is: 1 right after it
+// was asserted or confirmed, halving over the half-life for its type.
+type agingEdgeDTO struct {
+	edgeRefDTO
+	Freshness float64 `json:"freshness"`
+}
+
 // consolidateOut carries a ranked page and the full totals for each section.
 type consolidateOut struct {
 	*core.ConsolidationPage
@@ -62,7 +69,7 @@ type consolidateOut struct {
 	Splits               []splitCandidateDTO        `json:"splits,omitempty"`
 	Conflicts            []conflictDTO              `json:"conflicts,omitempty"`
 	Stale                []edgeRefDTO               `json:"stale,omitempty"`
-	Aging                []edgeRefDTO               `json:"aging,omitempty"`
+	Aging                []agingEdgeDTO             `json:"aging,omitempty"`
 	Orphans              []nodeRefDTO               `json:"orphans,omitempty"`
 	Rollups              []rollupCandidateDTO       `json:"rollups,omitempty"`
 	CrossScopeDuplicates []core.CrossScopeDuplicate `json:"cross_scope_duplicates,omitempty"`
@@ -112,7 +119,10 @@ func consolidateTool(c *core.Core) mcp.ToolHandlerFor[consolidateIn, consolidate
 			out.Stale = append(out.Stale, edgeRef(e, r.EndpointNames))
 		}
 		for _, e := range r.Aging {
-			out.Aging = append(out.Aging, edgeRef(e, r.EndpointNames))
+			out.Aging = append(out.Aging, agingEdgeDTO{
+				edgeRefDTO: edgeRef(e.Edge, r.EndpointNames),
+				Freshness:  e.Freshness,
+			})
 		}
 		for _, n := range r.Orphans {
 			out.Orphans = append(out.Orphans, nodeRef(n))
