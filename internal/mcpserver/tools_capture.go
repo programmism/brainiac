@@ -107,7 +107,16 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		for _, e := range res.Edges {
 			out.Edges = append(out.Edges, toEdgeDTO(e))
 		}
+		for _, r := range res.RelatedEntities {
+			out.RelatedEntities = append(out.RelatedEntities, relatedEntityDTO{
+				NodeID: r.NodeID, Name: r.Name, Distance: r.Distance,
+				NearNodeID: r.NearNodeID, NearName: r.NearName,
+			})
+		}
 		summary := fmt.Sprintf("recall: %d chunk(s), %d node(s), %d edge(s)", len(out.Chunks), len(out.Nodes), len(out.Edges))
+		if len(out.RelatedEntities) > 0 {
+			summary += fmt.Sprintf(", %d unrecorded hint(s)", len(out.RelatedEntities))
+		}
 		if out.ScopeFallback {
 			summary += fmt.Sprintf(" — no results in %s; showing global memory", out.Scope)
 		}

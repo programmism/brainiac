@@ -74,6 +74,8 @@ func (c *Config) applyEnvOverrides() {
 	setFloatEnv("RETRIEVAL_CHUNK_DISTANCE_GAP", &c.Retrieval.ChunkDistanceGap)
 	setFloatEnv("RETRIEVAL_MAX_NODE_DISTANCE", &c.Retrieval.MaxNodeDistance)
 	setFloatEnv("RETRIEVAL_NODE_DISTANCE_GAP", &c.Retrieval.NodeDistanceGap)
+	setBoolEnv("RETRIEVAL_RELATED_ENTITIES", &c.Retrieval.RelatedEntities)
+	setFloatEnv("RETRIEVAL_RELATED_ENTITIES_MAX_DISTANCE", &c.Retrieval.RelatedEntitiesMaxDistance)
 	setIntEnv("HNSW_M", &c.Index.HNSWM)
 	setIntEnv("HNSW_EF_CONSTRUCTION", &c.Index.HNSWEfConstruction)
 	if v := os.Getenv("TIERING_MAX_HOT_AGE"); v != "" {

@@ -39,11 +39,15 @@ type RecallNode struct {
 // citations (§10). Graph supplies the "why"; vectors supply breadth; every item
 // carries provenance.
 type RecallResult struct {
-	Query          string
-	Chunks         []model.ChunkHit // vector evidence
-	Nodes          []RecallNode     // relevant entities and their match provenance
-	Edges          []EdgeView       // rationale + associations (incl. supersedes history)
-	EvidenceChunks []model.Chunk    // legacy REST field, always nil
+	Query  string
+	Chunks []model.ChunkHit // vector evidence
+	Nodes  []RecallNode     // relevant entities and their match provenance
+	Edges  []EdgeView       // rationale + associations (incl. supersedes history)
+	// RelatedEntities are neighbour hints, off unless a deployment turns them
+	// on. Kept out of Edges on purpose: a hint is a distance, an edge is a
+	// reason somebody wrote down.
+	RelatedEntities []RelatedEntity `json:"related_entities,omitempty"`
+	EvidenceChunks  []model.Chunk   // legacy REST field, always nil
 	// Scope is the requested retrieval scope ("global" or "project:NAME"), and
 	// ScopeFallback is true when a scoped query found nothing in its project and
 	// every returned result is global — i.e. the results don't belong to the
@@ -145,6 +149,11 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	}
 
 	res.Edges, err = c.edgeViews(ctx, collected, wall)
+	if err != nil {
+		return nil, err
+	}
+
+	res.RelatedEntities, err = c.relatedEntities(ctx, res)
 	if err != nil {
 		return nil, err
 	}

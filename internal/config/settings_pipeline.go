@@ -117,6 +117,10 @@ type RetrievalConfig struct {
 	ChunkDistanceGap float64 `yaml:"chunk_distance_gap,omitempty"` // Dense chunk relative gap
 	MaxNodeDistance  float64 `yaml:"max_node_distance,omitempty"`  // Recall absolute cutoff
 	NodeDistanceGap  float64 `yaml:"node_distance_gap,omitempty"`  // Recall relative gap
+	// RelatedEntities adds the recall bundle's neighbour-hint section; off by
+	// default. RelatedEntitiesMaxDistance is its cutoff (zero = built-in).
+	RelatedEntities            bool    `yaml:"related_entities,omitempty"`
+	RelatedEntitiesMaxDistance float64 `yaml:"related_entities_max_distance,omitempty"`
 }
 
 // LoggingConfig controls the application logger (#258). The access log is always

@@ -105,6 +105,13 @@ Each recalled node includes a `reason` of `mention` (whole name or alias in the 
 `distance`, including zero. Each vector list applies the same configured absolute distance cutoff
 and its own relative gap from its nearest hit. All lists use the same project lens and namespace wall.
 
+**Related entities (off by default).** With `retrieval.related_entities` on, the bundle carries a
+separate `related_entities` section: entities near the admitted ones by summary-embedding distance,
+each with that distance and the bundle entity it sits near. They are **never** merged into `edges` —
+an edge carries a reason somebody wrote, a hint carries a number — and anything already in the bundle,
+or already joined to it by a recorded edge, is left out. `retrieval.related_entities_max_distance`
+is the cutoff, the section is bounded, and the computation is the shared one in §8.
+
 Recall fuses the eligible lists by node ID. Each list contributes
 `1 / (60 + rank)` per node, with ranks starting at 1. Equal scores keep first encounter order,
 and each node keeps its first result record. Recall reads mentions, identifiers, name vectors, then

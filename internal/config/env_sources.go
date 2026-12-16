@@ -203,6 +203,15 @@ func setFloatEnv(key string, dst *float64) {
 	}
 }
 
+// setBoolEnv is setFloatEnv for bools; a malformed value leaves the default.
+func setBoolEnv(key string, dst *bool) {
+	if v := os.Getenv(key); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			*dst = b
+		}
+	}
+}
+
 // setIntEnv is setFloatEnv for ints.
 func setIntEnv(key string, dst *int) {
 	if v := os.Getenv(key); v != "" {

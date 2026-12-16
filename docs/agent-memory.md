@@ -96,6 +96,11 @@ so it names the operation instead:
   conflation calls for them.
 If the repair tool is unavailable, report the proposed repair for operator review.
 
+Where a recall bundle carries `related_entities`, treat each one as a lead, not a
+fact: it is an embedding distance with no recorded relationship and no reason
+behind it. Check it before relying on it, and if it holds, `link` it with a why
+so the next reader gets the fact instead of the guess.
+
 To record that two saved facts clash without retiring either yet, link them with
 `contradicts` (or `corrects`, when one supersedes the other's detail but both stand).
 The review queue reads those first. When a relationship comes from a dated source,

@@ -91,6 +91,12 @@ type RetrievalThresholds struct {
 	ChunkDistanceGap float64
 	MaxNodeDistance  float64
 	NodeDistanceGap  float64
+	// RelatedEntities turns on the recall bundle's neighbour hints, off by
+	// default. A hint is a distance, not a recorded fact, so a deployment opts
+	// in to showing them.
+	RelatedEntities bool
+	// RelatedMaxDistance is the hint cutoff; zero keeps the default.
+	RelatedMaxDistance float64
 }
 
 // DefaultRetrievalThresholds returns the measured defaults (the package consts),
@@ -101,6 +107,8 @@ func DefaultRetrievalThresholds() RetrievalThresholds {
 		ChunkDistanceGap: ChunkDistanceGap,
 		MaxNodeDistance:  MaxNodeDistance,
 		NodeDistanceGap:  NodeDistanceGap,
+		// RelatedEntities stays false: opting in is the deployment's call.
+		RelatedMaxDistance: RelatedMaxDistance,
 	}
 }
 
@@ -120,6 +128,12 @@ func WithRetrievalThresholds(t RetrievalThresholds) Option {
 		if t.NodeDistanceGap > 0 {
 			c.retrieval.NodeDistanceGap = t.NodeDistanceGap
 		}
+		if t.RelatedMaxDistance > 0 {
+			c.retrieval.RelatedMaxDistance = t.RelatedMaxDistance
+		}
+		// A bool has no "unset": the caller's value is the answer, and the
+		// zero value is also the default, so off stays off.
+		c.retrieval.RelatedEntities = t.RelatedEntities
 	}
 }
 

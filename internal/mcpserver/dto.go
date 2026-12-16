@@ -125,11 +125,25 @@ type recallNodeDTO struct {
 	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
 }
 
+// relatedEntityDTO is a neighbour hint. It is a distance, not a relationship:
+// treat it as a lead to check, never as something the memory asserts.
+type relatedEntityDTO struct {
+	NodeID     string  `json:"node_id"`
+	Name       string  `json:"name"`
+	Distance   float64 `json:"distance" jsonschema:"cosine distance to the bundle entity it sits near (lower is closer)"`
+	NearNodeID string  `json:"near_node_id"`
+	NearName   string  `json:"near_name"`
+}
+
 type recallOut struct {
-	Chunks   []chunkDTO      `json:"chunks"`
-	Nodes    []recallNodeDTO `json:"nodes"`
-	Edges    []edgeDTO       `json:"edges"`
-	Evidence []chunkDTO      `json:"evidence"` // always an empty array, retained for schema compatibility
+	Chunks []chunkDTO      `json:"chunks"`
+	Nodes  []recallNodeDTO `json:"nodes"`
+	Edges  []edgeDTO       `json:"edges"`
+	// RelatedEntities is present only where a deployment enabled it. These are
+	// unrecorded guesses from embedding distance, with no stated reason — never
+	// cite one as a fact the memory holds.
+	RelatedEntities []relatedEntityDTO `json:"related_entities,omitempty" jsonschema:"neighbour hints: entities near the ones above by embedding distance, with no recorded relationship. A lead to verify, not a fact"`
+	Evidence        []chunkDTO         `json:"evidence"` // always an empty array, retained for schema compatibility
 	// Scope is the requested retrieval scope; ScopeFallback is true when a scoped
 	// query found nothing in its project and every result is global (#143).
 	Scope         string `json:"scope"`
