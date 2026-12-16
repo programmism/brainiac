@@ -93,6 +93,10 @@ func (c *Core) consolidate(ctx context.Context, refresh bool, page *Consolidatio
 	if err != nil {
 		return nil, fmt.Errorf("propose semantic merges: %w", err)
 	}
+	merges, semantic, err = c.dropDecidedMerges(ctx, merges, semantic)
+	if err != nil {
+		return nil, err
+	}
 	merges = rankMergeGroups(merges, semantic)
 	crossScope, err := c.crossScopeDuplicates(ctx)
 	if err != nil {

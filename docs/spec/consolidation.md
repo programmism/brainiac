@@ -75,7 +75,9 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    parameter and its default **awaits wider validation** — it came off a small sample. Four outcomes:
    `merge`, `dismiss`, `contradicts`, `link`. Every one requires a `why`: a distance is not a reason to
    change the graph, and nothing is ever merged automatically — the reviewer names the survivor. Each
-   decision is recorded in `reviewed_pairs`, so a dismissed pair does not come back. A `link` or
+   decision is recorded in `reviewed_pairs`, so a dismissed pair does not come back — not to the queue
+   and not to the report's merge candidates, which drop the pairs already answered (a group of more
+   than two stays while any of its pairs is open). A `link` or
    `contradicts` outcome may state a `confidence`, which is where that column is written.
 
 4b. **Cross-scope queue** — the same detector that reports same-named entities living in different
