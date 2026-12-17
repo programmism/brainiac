@@ -2,6 +2,31 @@
 
 Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
 
+### 2026-12-17 — A project's recall stays inside its project
+
+Scoping picked which nodes a recall admitted and then stopped. The walk that follows those nodes'
+edges took only the hard namespace wall, which is off on a Layer-1 deployment, so a `recall` asked for
+project B that reached a global entity both projects write to came back with project A's nodes, A's
+relationship and the sentence A's author wrote as the reason. The documented promise — that project
+plus global, not other projects — held for the nodes and not for what they touch.
+
+The traversal now carries the caller's lens beside the wall: both of an edge's endpoints must be in the
+project asked for or in global. The two predicates are the same shape over the same column and mean
+different things — the wall is the ceiling a deployment enforces, the lens is the narrowing this caller
+asked for — so a walled principal is unaffected and an unscoped recall still sees every project, which
+is the librarian's view and the one place it belongs.
+
+The rule is the strict one — both ends in the project asked for or in global — which is the line the
+write side already draws: a project-scoped `link` looks for its endpoints in that project and then in
+global, never in another project. A direct edge between two projects therefore exists only where
+history left one, and it is now hidden from both projects' scoped recall and visible to the unscoped
+view, where such a thing belongs.
+
+Narrowing in the query rather than over the returned rows is the part worth keeping: a hub whose fifty
+newest edges belong to one busy project would otherwise spend the whole per-node limit before the other
+project's single edge was ever considered. The neighbour hints needed no rule of their own — that
+computation never leaves one `scope_key`. (#484)
+
 ### 2026-12-16 — Related entities, in their own section and off by default
 
 Recall only ever returned what somebody had written down, so an entity nobody had linked was

@@ -110,6 +110,23 @@ func (c *Core) readScope(ctx context.Context, project string) (store.ScopeFilter
 	return soft, store.Namespaces(p.Read)
 }
 
+// edgeLens is the narrowing a project-scoped read applies to a graph walk: an
+// edge belongs to this caller's answer only when both of its ends sit in the
+// project they asked for or in global. Without it the lens picks the nodes and
+// the walk picks up whatever those nodes touch, so a global hub two projects
+// share hands one project the other's facts — the thing scoping exists to
+// prevent (#484).
+//
+// A caller that named no project narrows nothing: that is the librarian's view
+// of the whole graph, and it is the one place every project is meant to be
+// visible at once.
+func edgeLens(project string) store.Wall {
+	if project == "" {
+		return store.NoWall()
+	}
+	return store.Namespaces([]string{"", project})
+}
+
 // pinWrite resolves the identity set a write lands in, given the caller's
 // already-merged discriminators (adapters fold `project` into the map). With no
 // principal it is a no-op — Layer 1. Under a principal the `project` axis is
