@@ -50,6 +50,7 @@ func newRootCmd() *cobra.Command {
 		searchCmd(),
 		recallCmd(),
 		nodeCmd(),
+		nodesCmd(),
 		rememberCmd(),
 		linkCmd(),
 		disambiguateCmd(),

@@ -46,6 +46,7 @@ controls you only need when the everyday path isn't enough. See "Everyday vs adv
 | **capture** | 2 | One-shot: creates both entities (with optional one-line summaries) and links them with `why` in a single call | The everyday "record this decision/fact" — the simplest way to write memory |
 | **search** | 1 | Vector search over chunks, cited | You want relevant passages on a topic |
 | **recall** | 1+2 | Vector + graph traversal + evidence bundle | You want the *why/how*, with rationale and citations |
+| **nodes** | 2 | List the entities themselves — newest first, filtered by project, type or name, with each one's relationship count | You want to see what is in the memory rather than ask it something (CLI `kb nodes`, REST `/api/nodes`) |
 | **remember** | 2 | Upsert an entity (node); returns dup candidates, never auto-merges | Saving a new entity (service, decision, person, …) |
 | **link** | 2 | Record a relationship (edge) with `why` + provenance; missing endpoints are created | Capturing *A —relates_to→ B* and the reason |
 | **add_document** | 1 | Store a text you already have, chunked + embedded; re-adding a `source_uri` updates it | Claude read a page elsewhere and wants it searchable |
