@@ -2,6 +2,23 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-17 — Listing the entities, for a reader with no question yet
+
+Every way into the memory needed a question first: search ranks chunks for a query, recall answers a
+why, `node` wants the name of something you already know. A person opening the WebUI, or an agent
+asked what the memory even holds, had nothing to call — and a knowledge base you cannot browse reads
+as empty.
+
+`ListNodes` lists the entities themselves: newest first, narrowed by project, by type, or by a
+case-insensitive substring of a name or alias, each row carrying the number of relationships it
+currently has — the cheapest honest signal of a hub, a leaf or an orphan. `GET /api/nodes` and
+`kb nodes` are the two adapters; the WebUI's own browse tab is a separate change.
+
+Two deliberate choices. It is a filter, not a search: no embedding, no ranking, no spelling tolerance,
+because a reader scanning a list wants a stable order, not a judgment. And it is keyset-paged on
+(created_at, id) rather than offset-paged, so a write landing between two pages cannot make a row
+repeat or disappear from the walk. The lens and the wall apply exactly as in recall. (#489)
+
 ### 2026-12-16 — A project fact may point at a global entity
 
 `link` resolved both endpoints inside the caller's scope, so an agent working in a project could not

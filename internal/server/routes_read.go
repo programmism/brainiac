@@ -72,6 +72,27 @@ func mountReadRoutes(r chi.Router, c *core.Core, reg *metrics.Registry, logs *lo
 		writeJSON(w, http.StatusOK, res)
 	})
 
+	// Browse: the entities themselves, filtered rather than searched, for a
+	// reader who has no question to type yet (#489). Keyset-paged: pass the
+	// previous page's next_cursor back as ?cursor=.
+	r.Get("/nodes", func(w http.ResponseWriter, req *http.Request) {
+		qv := req.URL.Query()
+		limit, _ := strconv.Atoi(qv.Get("limit"))
+		list, err := c.ListNodes(req.Context(), core.ListNodesInput{
+			Project: qv.Get("project"), Type: qv.Get("type"), Name: qv.Get("q"),
+			Limit: limit, Cursor: qv.Get("cursor"),
+		})
+		if errors.Is(err, core.ErrNodeCursor) {
+			writeError(req.Context(), w, http.StatusBadRequest, err)
+			return
+		}
+		if err != nil {
+			handleCoreErr(req.Context(), w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, list)
+	})
+
 	// Direct entity lookup by name (+ optional project) or id, with edges.
 	r.Get("/node", func(w http.ResponseWriter, req *http.Request) {
 		qv := req.URL.Query()
