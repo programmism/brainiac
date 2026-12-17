@@ -145,7 +145,9 @@ and **visibility** (what surfaces on recall) are separate.
     `review_pair` decides one, after which it leaves both surfaces. Merge candidates
     come from within a single identity scope.
   - **Focused recall:** `recall`/`search` with a `project` return that project **+
-    global**, not other projects; omit `project` to look across everything.
+    global**, not other projects; omit `project` to look across everything. The
+    graph walk obeys the same line: an edge of a shared global entity is returned
+    only when its other end is in that project or global too.
 - **Finer axes (when a project alone isn't enough):** identity takes extra
   discriminators beyond `project` — e.g. `env=prod` vs `env=staging` for the same
   service. Pass them on `remember`/`link` (`discriminators` over MCP, repeatable

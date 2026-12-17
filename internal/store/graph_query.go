@@ -15,13 +15,24 @@ import (
 // the "why we changed our minds" history, §10, §11.2). The limit bounds recall
 // on hub nodes (#73).
 func EdgesForNode(ctx context.Context, db DBTX, nodeID string, includeHistorical bool, limit int, wall Wall) ([]model.Edge, error) {
+	return EdgesForNodeInLens(ctx, db, nodeID, includeHistorical, limit, wall, NoWall())
+}
+
+// EdgesForNodeInLens is EdgesForNode narrowed by the caller's own lens as well
+// as the wall. Both take the same shape — a set of project namespaces an edge's
+// two endpoints must both sit in — and they mean different things: the wall is
+// the ceiling a deployment enforces, the lens is the narrowing this caller
+// asked for. An off lens (NoWall) is every project, which is what every caller
+// but a project-scoped recall wants (#484).
+func EdgesForNodeInLens(ctx context.Context, db DBTX, nodeID string, includeHistorical bool, limit int, wall, lens Wall) ([]model.Edge, error) {
 	q := `SELECT ` + edgeCols + ` FROM edges e WHERE (from_id = $1 OR to_id = $1)`
 	if !includeHistorical {
 		q += ` AND status = 'current'`
 	}
-	q += ` AND ` + edgeEndpointsClause(3) + ` ORDER BY created_at DESC LIMIT $2`
+	q += ` AND ` + edgeEndpointsClause(3) + ` AND ` + edgeEndpointsClause(4) +
+		` ORDER BY created_at DESC LIMIT $2`
 
-	rows, err := db.Query(ctx, q, nodeID, limit, wall.arg())
+	rows, err := db.Query(ctx, q, nodeID, limit, wall.arg(), lens.arg())
 	if err != nil {
 		return nil, err
 	}

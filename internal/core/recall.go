@@ -85,6 +85,7 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		return nil, fmt.Errorf("%w: %v", ErrEmbed, err)
 	}
 	scope, wall := c.readScope(ctx, project)
+	lens := edgeLens(project)
 
 	// 1. Hybrid search over chunks: dense vector + lexical FTS, fused (scoped to
 	//    the lens). Reuses the query embedding computed above (#211, #221).
@@ -135,7 +136,7 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 		if len(collected) >= maxRecallEdges {
 			break
 		}
-		edges, err := store.EdgesForNode(ctx, c.pool, n.ID, true, maxEdgesPerNode, wall)
+		edges, err := store.EdgesForNodeInLens(ctx, c.pool, n.ID, true, maxEdgesPerNode, wall, lens)
 		if err != nil {
 			return nil, fmt.Errorf("traverse edges: %w", err)
 		}

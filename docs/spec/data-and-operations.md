@@ -105,7 +105,14 @@ delete/handoff, retention sweep) are CLI-only on every deployment.
 
 **Retrieval flow (`recall`):** hybrid chunk search → entity nodes (whole-name and identifier matches and independent
 `name_embedding` and `summary_embedding` neighbor lists, §10) → traverse edges in relevance order. Clients cite the provenance
-returned with chunks and edges. For compatibility, MCP always returns `evidence: []` and REST returns
+returned with chunks and edges. The traversal carries the project lens: with a `project` asked for, an
+edge is returned only when **both** of its endpoints are in that project or global, so a hub two
+projects share does not hand one of them the other's facts (#484). The narrowing is in the query, ahead
+of the per-node edge limit, so a busier project cannot crowd out another's edges. The same line hides a
+direct edge between two projects from both of their scoped recalls; the write side cannot make one
+anyway, since a project-scoped `link` resolves its endpoints in that project and then globally. An
+unscoped recall narrows nothing and still sees every edge. Neighbour hints need no rule of their own —
+a neighbour is computed within one `scope_key`. For compatibility, MCP always returns `evidence: []` and REST returns
 `"EvidenceChunks": null`.
 
 Each recalled node includes a `reason` of `mention` (whole name or alias in the query), `identifier`
