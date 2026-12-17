@@ -51,7 +51,11 @@ func (c *Core) dropDecidedMerges(ctx context.Context, exact [][]model.Node, sema
 
 	openExact := make([][]model.Node, 0, len(exact))
 	for _, group := range exact {
-		if anyPairOpen(group, decided) {
+		ids := make([]string, len(group))
+		for i, n := range group {
+			ids[i] = n.ID
+		}
+		if anyPairOpen(ids, decided) {
 			openExact = append(openExact, group)
 		}
 	}
@@ -64,10 +68,10 @@ func (c *Core) dropDecidedMerges(ctx context.Context, exact [][]model.Node, sema
 	return openExact, openSemantic, nil
 }
 
-func anyPairOpen(group []model.Node, decided map[string]bool) bool {
-	for i := range group {
-		for j := i + 1; j < len(group); j++ {
-			if !decided[pairKey(group[i].ID, group[j].ID)] {
+func anyPairOpen(ids []string, decided map[string]bool) bool {
+	for i := range ids {
+		for j := i + 1; j < len(ids); j++ {
+			if !decided[pairKey(ids[i], ids[j])] {
 				return true
 			}
 		}
@@ -81,4 +85,47 @@ func pairKey(a, b string) string {
 		a, b = b, a
 	}
 	return a + "|" + b
+}
+
+// dropDecidedCrossScope removes the cross-scope groups somebody has already
+// decided about.
+//
+// The queue built from these groups honoured `reviewed_pairs` from the day it
+// existed; the report printing the same groups did not, so the two surfaces
+// disagreed about one corpus and a pair dismissed as "different things" met
+// its reviewer again on every pass (#479).
+//
+// A group stays while any of its pairs is still open, exactly as a merge group
+// does. Hiding a decided group hides no unrepaired duplicate: a cross-scope
+// pair can only be decided merge — which merges them, and the group is gone on
+// its own — or dismiss, which is the statement that there was nothing to
+// repair.
+func (c *Core) dropDecidedCrossScope(ctx context.Context, groups [][]store.CrossScopeNode) ([][]store.CrossScopeNode, error) {
+	pairs := crossScopePairs(groups)
+	if len(pairs) == 0 {
+		return groups, nil
+	}
+	aIDs := make([]string, 0, len(pairs))
+	bIDs := make([]string, 0, len(pairs))
+	for _, p := range pairs {
+		aIDs, bIDs = append(aIDs, p.AID), append(bIDs, p.BID)
+	}
+	decided, err := store.ReviewedPairs(ctx, c.pool, aIDs, bIDs)
+	if err != nil {
+		return nil, fmt.Errorf("reviewed pairs: %w", err)
+	}
+	if len(decided) == 0 {
+		return groups, nil
+	}
+	open := make([][]store.CrossScopeNode, 0, len(groups))
+	for _, group := range groups {
+		ids := make([]string, len(group))
+		for i, n := range group {
+			ids[i] = n.ID
+		}
+		if anyPairOpen(ids, decided) {
+			open = append(open, group)
+		}
+	}
+	return open, nil
 }

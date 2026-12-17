@@ -141,8 +141,9 @@ and **visibility** (what surfaces on recall) are separate.
   - **Distinct identity:** `Config` saved globally, in project *alpha*, and in
     *beta* accrues facts in three separate entities. Consolidate can flag these
     under `cross-scope` when their normalized names and other identity axes
-    match. The finding is report-only. Merge candidates come from within a single
-    identity scope.
+    match. The finding is report-only; `cross_scope_queue` turns it into pairs and
+    `review_pair` decides one, after which it leaves both surfaces. Merge candidates
+    come from within a single identity scope.
   - **Focused recall:** `recall`/`search` with a `project` return that project **+
     global**, not other projects; omit `project` to look across everything.
 - **Finer axes (when a project alone isn't enough):** identity takes extra

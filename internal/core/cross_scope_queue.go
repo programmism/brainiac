@@ -27,9 +27,9 @@ type CrossScopeCandidate struct {
 
 // CrossScopeQueue lists cross-scope duplicate pairs nobody has decided about.
 //
-// It reads the same detector the consolidation report prints, so the queue and
-// the report never disagree, and it drops pairs already recorded in the pair
-// review — a group that has been answered stops coming back.
+// It reads the same detector the consolidation report prints, and drops the
+// pairs already recorded in the pair review — a group that has been answered
+// stops coming back here and in the report alike (#479).
 //
 // Whole-corpus and unwalled, like the detector: a principal sees one namespace,
 // and the question this queue asks only exists across namespaces.

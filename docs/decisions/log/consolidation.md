@@ -2,6 +2,18 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-17 — The cross-scope section answers to the same decisions
+
+`cross_scope_queue` dropped the pairs recorded in `reviewed_pairs` from the day it was written. The
+report printing the same groups did not, so one corpus had two surfaces that disagreed about it, and
+the one question a reviewer had already answered — "these two share a name and are not the same
+thing" — was the one that met them again on every pass.
+
+The report now drops a group once every pair in it has been decided, and keeps it while any pair is
+still open, the rule the merge groups already follow. Nothing unrepaired is hidden by this: a pair
+that shares a name can only be decided `merge`, which merges them and empties the group on its own,
+or `dismiss`, which is the statement that there was nothing to repair. (#479)
+
 ### 2026-12-16 — A split candidate is a question, and a question can be answered
 
 The split section paired any relationship type a node repeats. Conflict detection had already stopped

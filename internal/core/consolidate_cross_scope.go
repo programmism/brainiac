@@ -23,6 +23,10 @@ func (c *Core) crossScopeDuplicates(ctx context.Context) ([]CrossScopeDuplicate,
 	if err != nil {
 		return nil, err
 	}
+	groups, err = c.dropDecidedCrossScope(ctx, groups)
+	if err != nil {
+		return nil, err
+	}
 	findings := make([]CrossScopeDuplicate, 0, len(groups))
 	for _, group := range groups {
 		findings = append(findings, CrossScopeDuplicate{Reason: "cross-scope", Nodes: group})
