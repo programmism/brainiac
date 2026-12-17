@@ -64,6 +64,7 @@
       <div class="tab active" data-tab="search">Search</div>
       <div class="tab" data-tab="recall">Recall</div>
       <div class="tab" data-tab="browse">Browse</div>
+      <div class="tab" data-tab="capture">Capture</div>
       <div class="tab" data-tab="consolidate">Consolidate</div>
       <div class="tab" data-tab="proposals">Proposals</div>
       <div class="tab" data-tab="graph">Graph</div>
@@ -108,6 +109,45 @@
         <button id="browse-previous" disabled>Previous</button>
         <button id="browse-next" disabled>Next</button>
         <span id="browse-status" role="status" class="meta"></span>
+      </div>
+    </section>
+
+    <section id="capture" class="hidden">
+      <div id="capture-gate"></div>
+      <div id="capture-forms">
+        <div class="card">
+          <div class="meta">an entity</div>
+          <div class="row">
+            <input type="text" id="capture-name" placeholder="canonical name" />
+            <input type="text" id="capture-type" placeholder="type (service, decision, …)" style="flex:0 1 220px" />
+            <input type="text" id="capture-project" placeholder="project (blank = global)" style="flex:0 1 220px" />
+          </div>
+          <div class="row">
+            <input type="text" id="capture-summary" placeholder="summary — what it is, in one line" />
+            <input type="text" id="capture-aliases" placeholder="aliases, comma separated" style="flex:0 1 260px" />
+            <button id="remember-button" onclick="doRemember()">Remember</button>
+          </div>
+          <div id="remember-result"></div>
+        </div>
+        <div class="card">
+          <div class="meta">a relationship</div>
+          <div class="row">
+            <input type="text" id="capture-from" placeholder="from (entity name)" />
+            <input type="text" id="capture-relation" placeholder="relationship (depends_on, …)" style="flex:0 1 240px" />
+            <input type="text" id="capture-to" placeholder="to (entity name)" />
+          </div>
+          <div class="row">
+            <input type="text" id="capture-why" placeholder="why — the reason it is this way" />
+            <input type="text" id="capture-linkproject" placeholder="project" style="flex:0 1 160px" />
+          </div>
+          <div class="row">
+            <input type="text" id="capture-source" placeholder="source (PR, doc, thread)" />
+            <input type="text" id="capture-author" placeholder="author" style="flex:0 1 160px" />
+            <button id="link-button" onclick="doLink()">Link</button>
+          </div>
+          <div class="help">An endpoint that does not exist yet is created. Both are looked for in the project first, then globally.</div>
+          <div id="link-result"></div>
+        </div>
       </div>
     </section>
 
@@ -213,7 +253,7 @@
 
     // Every section the page can show. 'node' is in the list but has no tab:
     // it is reached from a result, and hidden whenever a tab is chosen.
-    const SECTIONS = ['search','recall','browse','node','consolidate','proposals','graph','health','system','logs'];
+    const SECTIONS = ['search','recall','browse','capture','node','consolidate','proposals','graph','health','system','logs'];
 
     document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
@@ -223,6 +263,7 @@
       // the same entity again still navigates.
       if (location.hash.startsWith('#node/')) dropNodeRoute();
       if (t.dataset.tab === 'browse') doBrowse(browseCursors[browsePage]); // keep the page the reader was on
+      if (t.dataset.tab === 'capture') captureForms();
       if (t.dataset.tab === 'health') doHealth();
       if (t.dataset.tab === 'consolidate') doConsolidate();
       if (t.dataset.tab === 'proposals') doProposals();
@@ -506,6 +547,7 @@
     loadCapabilities();
   </script>
   <script src="/browse.js"></script>
+  <script src="/capture.js"></script>
   <script src="/consolidation.js"></script>
 </body>
 </html>

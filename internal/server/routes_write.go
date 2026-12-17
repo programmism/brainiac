@@ -16,6 +16,7 @@ import (
 func mountWriteRoutes(r chi.Router, c *core.Core, authToken string) {
 	r.Group(func(r chi.Router) {
 		r.Use(bearerAuth(authToken))
+		mountCaptureRoutes(r, c)
 		r.Post("/merge", func(w http.ResponseWriter, req *http.Request) {
 			var body struct{ Keep, Drop string }
 			if err := json.NewDecoder(http.MaxBytesReader(w, req.Body, 64<<10)).Decode(&body); err != nil {

@@ -16,6 +16,10 @@ func TestServesIndex(t *testing.T) {
 		{"/", `data-tab="browse"`},
 		{"/browse.js", "async function openNode"},
 		{"/browse.js", "function leaveNode"},
+		{"/", `<script src="/capture.js"></script>`},
+		{"/", `data-tab="capture"`},
+		{"/capture.js", "async function doRemember"},
+		{"/capture.js", "async function doLink"},
 	} {
 		resp := httptest.NewRecorder()
 		handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, asset.path, nil))
