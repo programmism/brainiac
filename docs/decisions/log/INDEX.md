@@ -5,6 +5,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Clients (MCP / CLI / WebUI / docs)
 
+- `2026-12-17` [A page per entity, and a browse tab to reach it](clients.md#2026-12-17--a-page-per-entity-and-a-browse-tab-to-reach-it)
 - `2026-12-17` [Listing the entities, for a reader with no question yet](clients.md#2026-12-17--listing-the-entities-for-a-reader-with-no-question-yet)
 - `2026-12-16` [A project fact may point at a global entity](clients.md#2026-12-16--a-project-fact-may-point-at-a-global-entity)
 - `2026-12-16` [`link` refuses the verbs that name an operation](clients.md#2026-12-16--link-refuses-the-verbs-that-name-an-operation)

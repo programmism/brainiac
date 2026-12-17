@@ -2,6 +2,23 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-17 — A page per entity, and a browse tab to reach it
+
+The list from #489 gave the WebUI something to show; it did not give a reader anywhere to go. Every
+name in a result was dead text, so following a thought — this hub, then what it relates to, then that
+— meant typing a new query each hop. Reading a graph that way is not reading a graph.
+
+Every entity name is now a link to `#node/<id>`: a page with the record, the aliases, the summary and
+the rollup, then the relationships split by direction, each with its `why` and its source. Retired
+relationships are counted but folded away behind a toggle, because the current picture is what a
+reader wants first and the history is what they want second. Search is the one surface with no link:
+it ranks chunks, and a chunk does not name the entity it came from.
+
+The route lives in the location hash, so an entity page can be linked to, reloaded and reached with
+the browser's own Back button. Leaving it restores the tab it was opened from rather than calling
+`history.back()`, which would throw a reader who followed a link into the app straight back out of
+it. The new code is a sibling script, `browse.js`, not more of `index.html`. (#490)
+
 ### 2026-12-17 — Listing the entities, for a reader with no question yet
 
 Every way into the memory needed a question first: search ranks chunks for a query, recall answers a
