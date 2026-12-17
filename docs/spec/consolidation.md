@@ -33,7 +33,11 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    discriminators when they span two or more projects, counting global as a project scope. This
    catches facts saved with and without a project while respecting axes such as `env`. The report
    is available to unwalled callers in the CLI, MCP, REST and WebUI. It leaves node identity and
-   recall visibility intact and offers no merge action.
+   recall visibility intact and offers no merge action; the repair is decided pair by pair through
+   `cross_scope_queue` and `review_pair`.
+   A group every pair of which somebody has decided leaves the section, exactly as a merge group does,
+   and stays while any one pair is open. Hiding it hides no unrepaired duplicate: a pair sharing a name
+   takes only `merge`, which merges them, or `dismiss`, which says there was nothing to repair (#479).
 1a. **Split candidates (the mirror of dedup)** — propose **splits** for a node whose current edges repeat a
    type at different targets: a signal it conflates two entities. The report lists the node with
    its edges; a human routes them with `Split(nodeID, axis, routes)` (CLI `kb split`, `POST /api/split`),
