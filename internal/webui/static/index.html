@@ -63,6 +63,7 @@
     <div class="tabs">
       <div class="tab active" data-tab="search">Search</div>
       <div class="tab" data-tab="recall">Recall</div>
+      <div class="tab" data-tab="browse">Browse</div>
       <div class="tab" data-tab="consolidate">Consolidate</div>
       <div class="tab" data-tab="proposals">Proposals</div>
       <div class="tab" data-tab="graph">Graph</div>
@@ -92,6 +93,30 @@
         <button onclick="doRecall()">Recall</button>
       </div>
       <div id="recall-results"></div>
+    </section>
+
+    <section id="browse" class="hidden">
+      <div class="row">
+        <input type="text" id="browse-q" placeholder="Filter by name or alias…" />
+        <input type="text" id="browse-project" placeholder="project" style="flex:0 1 150px" />
+        <input type="text" id="browse-type" placeholder="type" style="flex:0 1 150px" />
+        <button onclick="doBrowse()">Filter</button>
+      </div>
+      <div class="help">Every entity, newest first — no query needed. A project filter shows that project plus global.</div>
+      <div id="browse-results"></div>
+      <div class="row">
+        <button id="browse-previous" disabled>Previous</button>
+        <button id="browse-next" disabled>Next</button>
+        <span id="browse-status" role="status" class="meta"></span>
+      </div>
+    </section>
+
+    <section id="node" class="hidden">
+      <div class="row">
+        <button onclick="leaveNode()">← Back</button>
+        <span id="node-status" role="status" class="meta"></span>
+      </div>
+      <div id="node-detail"></div>
     </section>
 
     <section id="consolidate" class="hidden">
@@ -186,10 +211,18 @@
       return '';
     }
 
+    // Every section the page can show. 'node' is in the list but has no tab:
+    // it is reached from a result, and hidden whenever a tab is chosen.
+    const SECTIONS = ['search','recall','browse','node','consolidate','proposals','graph','health','system','logs'];
+
     document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
       t.classList.add('active');
-      for (const s of ['search','recall','consolidate','proposals','graph','health','system','logs']) $(s).classList.toggle('hidden', s !== t.dataset.tab);
+      for (const s of SECTIONS) $(s).classList.toggle('hidden', s !== t.dataset.tab);
+      // Leaving the entity page by choosing a tab drops its route, so clicking
+      // the same entity again still navigates.
+      if (location.hash.startsWith('#node/')) dropNodeRoute();
+      if (t.dataset.tab === 'browse') doBrowse(browseCursors[browsePage]); // keep the page the reader was on
       if (t.dataset.tab === 'health') doHealth();
       if (t.dataset.tab === 'consolidate') doConsolidate();
       if (t.dataset.tab === 'proposals') doProposals();
@@ -229,7 +262,7 @@
           const aka = (n.aliases && n.aliases.length) ? ` <span class="meta">(aka: ${esc(n.aliases.join(', '))})</span>` : '';
           const summary = n.summary ? `<div class="meta">${esc(n.summary)}</div>` : '';
           const rollup = n.rollup ? `<div class="meta">📋 ${esc(n.rollup)}</div>` : '';
-          return `<div class="edge"><span class="name">${esc(n.canonical_name)}</span>${type}${aka}${summary}${rollup}</div>`;
+          return `<div class="edge"><a href="#node/${esc(n.id)}" class="name">${esc(n.canonical_name)}</a>${type}${aka}${summary}${rollup}</div>`;
         }).join('') || '<div class="empty">no entities</div>';
         const edges = (r.Edges || []).map(e =>
           `<div class="edge"><span class="name">${esc(e.FromName)}</span> —${esc(e.Edge.type)}→ <span class="name">${esc(e.ToName)}</span>` +
@@ -455,20 +488,24 @@
         return `<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#3a4152" stroke-width="1"><title>${esc(e.type)}${e.why ? ': '+esc(e.why) : ''}</title></line>`;
       }).join('');
       const dot = nodes.map(n =>
-        `<g><circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="6" fill="#5b9dff"><title>${esc(n.name)}${n.type ? ' ('+esc(n.type)+')' : ''}</title></circle>` +
-        `<text x="${(n.x+9).toFixed(1)}" y="${(n.y+4).toFixed(1)}" fill="#c9cdd8" font-size="11">${esc(n.name)}</text></g>`
+        `<a href="#node/${esc(n.id)}"><circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="6" fill="#5b9dff"><title>${esc(n.name)}${n.type ? ' ('+esc(n.type)+')' : ''}</title></circle>` +
+        `<text x="${(n.x+9).toFixed(1)}" y="${(n.y+4).toFixed(1)}" fill="#c9cdd8" font-size="11">${esc(n.name)}</text></a>`
       ).join('');
       box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;background:#12141a">${line}${dot}</svg>`;
     }
 
     $('search-q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
     $('recall-q').addEventListener('keydown', e => { if (e.key === 'Enter') doRecall(); });
+    for (const f of ['browse-q','browse-project','browse-type']) {
+      $(f).addEventListener('keydown', e => { if (e.key === 'Enter') doBrowse(); });
+    }
 
     // Boot: restore a saved token and learn whether writes are enabled server-side.
     $('auth-token').value = authToken();
     $('auth-token').addEventListener('keydown', e => { if (e.key === 'Enter') saveToken(); });
     loadCapabilities();
   </script>
+  <script src="/browse.js"></script>
   <script src="/consolidation.js"></script>
 </body>
 </html>

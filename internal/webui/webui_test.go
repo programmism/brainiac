@@ -12,6 +12,10 @@ func TestServesIndex(t *testing.T) {
 	for _, asset := range []struct{ path, want string }{
 		{"/", `<script src="/consolidation.js"></script>`},
 		{"/consolidation.js", "async function doConsolidate"},
+		{"/", `<script src="/browse.js"></script>`},
+		{"/", `data-tab="browse"`},
+		{"/browse.js", "async function openNode"},
+		{"/browse.js", "function leaveNode"},
 	} {
 		resp := httptest.NewRecorder()
 		handler.ServeHTTP(resp, httptest.NewRequest(http.MethodGet, asset.path, nil))
