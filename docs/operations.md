@@ -7,7 +7,9 @@ Brainiac stores everything — the graph, vectors, and provenance — in **one P
 ```bash
 ./scripts/backup.sh            # → backups/brainiac-<UTC-stamp>.sql.gz
 ```
-- Uses `pg_dump --clean --if-exists` through the `db` container; output is gzipped.
+- Uses `pg_dump --clean --if-exists -Z 6` through the `db` container, so pg_dump compresses its own
+  output and its exit status is the one that counts. The dump lands in a `.part` file and is renamed
+  only after `gzip -t` passes — a failed dump leaves nothing behind rather than a truncated stub.
 - Retention: keeps the newest `BACKUP_RETENTION` dumps (default 14).
 
 ### Schedule (daily)
@@ -15,10 +17,15 @@ Either a host cron:
 ```cron
 0 2 * * * cd /path/to/brainiac && ./scripts/backup.sh >> backups/backup.log 2>&1
 ```
-…or the bundled backup sidecar (dumps daily to `./backups`, keeps the newest 14):
-```bash
-docker compose --profile backup up -d backup
-```
+…or the bundled `backup` sidecar, which `docker compose up` already starts. It keeps the newest 15
+dumps in `./backups` and takes a new one whenever the newest good dump is older than
+`BACKUP_MAX_AGE_MIN` (default 1380, i.e. 23 hours).
+
+The sidecar checks that age every minute rather than sleeping a day between dumps. On a laptop the
+Docker VM stops counting while the host sleeps, so a day-long `sleep` drifts into four- and five-day
+gaps; polling against file mtimes keeps the cadence on wall-clock time and catches up within a minute
+of the host waking. Dumps still only happen while the host is awake — nothing can dump a database on
+a sleeping machine.
 
 ## Restore
 **Destructive** — replaces the current database contents.

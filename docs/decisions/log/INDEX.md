@@ -222,6 +222,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Storage & scale
 
+- `2026-12-25` [The backup sidecar keeps wall-clock time, not VM time](storage.md#2026-12-25--the-backup-sidecar-keeps-wall-clock-time-not-vm-time-497)
 - `2026-12-16` [A restatement is a confirmation, and it has a writer](storage.md#2026-12-16--a-restatement-is-a-confirmation-and-it-has-a-writer)
 - `2026-12-16` [`asserted_at` on an edge, with its writer](storage.md#2026-12-16--asserted_at-on-an-edge-with-its-writer)
 - `2026-12-10` [Rebuild node vectors from stored summaries](storage.md#2026-12-10--rebuild-node-vectors-from-stored-summaries)

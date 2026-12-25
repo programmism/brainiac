@@ -21,7 +21,15 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 OUT="$DEST/brainiac-$STAMP.sql.gz"
 
 echo "backup: dumping $PG_DB → $OUT"
-docker compose exec -T db pg_dump -U "$PG_USER" -d "$PG_DB" --clean --if-exists | gzip > "$OUT"
+# Write to a temp file and rename only on success. `pg_dump | gzip` hid a failed
+# dump behind gzip's exit status and left a truncated file that looked like a
+# backup; -Z makes pg_dump compress its own output, so its status is the status.
+TMP="$DEST/.brainiac-$STAMP.part"
+trap 'rm -f "$TMP"' EXIT
+docker compose exec -T db pg_dump -U "$PG_USER" -d "$PG_DB" --clean --if-exists -Z 6 > "$TMP"
+gzip -t "$TMP"
+mv "$TMP" "$OUT"
+trap - EXIT
 echo "backup: wrote $(du -h "$OUT" | cut -f1)"
 
 # Retention: keep the newest $RETENTION dumps.

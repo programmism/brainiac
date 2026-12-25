@@ -109,8 +109,10 @@ jobs:
           # Seed a pgvector table like the real schema (halfvec).
           docker exec pg psql -U postgres -d brainiac -c \
             "CREATE EXTENSION IF NOT EXISTS vector; CREATE TABLE t(id int primary key, v halfvec(3)); INSERT INTO t VALUES (1,'[1,2,3]'),(2,'[4,5,6]');"
-          # Back up exactly as the sidecar does.
-          docker exec pg pg_dump -U postgres -d brainiac --clean --if-exists | gzip > dump.sql.gz
+          # Back up exactly as the sidecar does: pg_dump compresses its own
+          # output, so a failed dump fails the step instead of writing a stub.
+          docker exec pg pg_dump -U postgres -d brainiac --clean --if-exists -Z 6 > dump.sql.gz
+          gzip -t dump.sql.gz
           echo "dump size: $(du -h dump.sql.gz | cut -f1)"
           # Destroy, then restore from the dump.
           docker exec pg psql -U postgres -d brainiac -c "DROP TABLE t;"
@@ -119,6 +121,17 @@ jobs:
           n=$(docker exec pg psql -U postgres -d brainiac -tAc "SELECT count(*) FROM t WHERE v IS NOT NULL;")
           echo "rows after restore: $n"
           [ "$n" = "2" ] || { echo "::error::restore lost data"; exit 1; }
+      - name: A failed dump reports failure and writes no usable file
+        run: |
+          set -uo pipefail
+          # The sidecar keys off pg_dump's exit status; if that status ever hid
+          # behind a pipe again, a dead database would silently "back up".
+          docker exec pg pg_dump -U postgres -d nosuchdb --clean --if-exists -Z 6 > bad.sql.gz 2>/dev/null
+          rc=$?
+          [ "$rc" != "0" ] || { echo "::error::a dump of a missing database reported success"; exit 1; }
+          size=$(wc -c < bad.sql.gz)
+          [ "$size" -le 200 ] || { echo "::error::a failed dump left $size bytes that would pass the size floor"; exit 1; }
+          echo "failed dump: rc=$rc, $size bytes — the sidecar deletes this and keeps the previous backup"
       - name: Teardown
         if: always()
         run: docker rm -f pg || true
