@@ -42,6 +42,8 @@ down, `400` bad request, `500` otherwise.
 
 | Path | Body | Effect |
 |---|---|---|
+| `/remember` | `{canonical_name, type, project, summary, aliases, discriminators}` | upsert an entity. Returns `{node_id, canonical_name, created, duplicates}`; a duplicate candidate is reported with its scope and reason, never merged. `400` without a name. |
+| `/link` | `{from, type, to, why, project, source_uri, author, discriminators}` | record a relationship; missing endpoints are created. `400` without a `why`, or when the verb belongs to an operation (`supersedes`/`replaces`/`obsoletes`, `same_as`/`duplicate_of`/`alias_of`, `retires`). `author` defaults to `webui`. |
 | `/merge` | `{keep, drop}` | merge drop node into keep |
 | `/split` | `{node_id, axis, routes}` | split a conflated node along an axis |
 | `/edges/{id}/confirm` | — | clear stale flag, refresh confirmation |

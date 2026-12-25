@@ -66,7 +66,8 @@ controls you only need when the everyday path isn't enough. See "Everyday vs adv
 | **logs** | — | Recent server log lines, secrets redacted | Diagnosing a failed ingest without shell access |
 
 `capture`/`search`/`recall`/`remember`/`link`/`supersede`/`disambiguate` are available over **MCP** (Claude
-drives them) and **CLI**. `proposals`/`review_proposal` are on **MCP + WebUI** (the extractor review queue).
+drives them) and **CLI**; `remember` and `link` are also a form in the WebUI's **Capture** tab on an
+interactive deployment. `proposals`/`review_proposal` are on **MCP + WebUI** (the extractor review queue).
 
 The **operator** verbs — `consolidate`, `merge`, `split`, `edge_status` (confirm / flag_stale / retire),
 `health`, `system_status`, `graph`, `logs` — are the review-and-repair surface: CLI, WebUI, and **MCP on a

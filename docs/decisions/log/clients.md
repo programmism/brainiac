@@ -2,6 +2,22 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-17 — Writing to the memory from the browser (#491)
+
+The WebUI could read everything and add nothing: capture was MCP- and CLI-only, so anyone without an
+agent or a terminal was a spectator. `POST /api/remember` and `POST /api/link` close that, in the
+existing write group — mounted only on an interactive deployment with a token, like every other write.
+
+Three choices worth keeping. A link without a `why` is refused at the edge, not stored empty: the
+reason is what makes an edge checkable a year later, and a form is exactly where it gets skipped.
+The duplicate candidates `remember` returns are shown as a question with a fold-in button, so the
+answer is the person's and the merge stays the reversible operation it already was — nothing is
+auto-merged, as everywhere else. And a verb an operation owns (`supersedes`) comes back as a 400
+carrying the core's own message, which names the operation to use instead.
+
+`author` defaults to `webui` when the form names nobody: the token is shared, so it records where the
+claim came in, not who wrote it. Multi-user identity stays out of scope.
+
 ### 2026-12-17 — A page per entity, and a browse tab to reach it
 
 The list from #489 gave the WebUI something to show; it did not give a reader anywhere to go. Every
