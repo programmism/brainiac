@@ -2,6 +2,25 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-25 — The backup sidecar keeps wall-clock time, not VM time (#497)
+
+`pg_dump; sleep 86400` is not a daily backup on a laptop. Docker Desktop's VM stops counting while the
+host sleeps, so the sleep measures awake-time: on the live stack the container had been up 6.9 days by
+the wall clock and 38 hours by `/proc/uptime`, and the dumps came 4 and 5 days apart.
+
+The loop now polls every minute and dumps only when the newest good dump is older than
+`BACKUP_MAX_AGE_MIN` (1380 min). The schedule lives in the files' mtimes, which are wall-clock, so the
+cadence survives suspend, restarts and clock jumps, and a wake-up catches up within a minute. Nothing
+can dump a database on a sleeping machine — that gap is real and stays.
+
+The same pass closed a quieter hole. `pg_dump | gzip > file` reports gzip's status, and `sh` has no
+`pipefail`, so a dump that failed on an unreachable database still wrote a 20-byte file, logged
+`wrote`, consumed a retention slot and passed the healthcheck. The dump now goes through
+`pg_dump -Z 6` into a `.part` file, is checked with `gzip -t`, and is renamed only on success; the
+healthcheck carries a `-size +200c` floor so a stub can never read as healthy. `scripts/backup.sh`
+got the same temp-and-rename treatment, and the DR job in CI now asserts that a failed dump reports
+failure and writes nothing usable.
+
 ### 2026-12-16 — A restatement is a confirmation, and it has a writer
 
 `last_confirmed_at` on a node had no writer, so it sat empty on all but a handful of rows and no

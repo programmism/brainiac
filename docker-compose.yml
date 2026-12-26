@@ -146,22 +146,38 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD:-brainiac}
+      # How old the newest good dump may get before a new one is taken.
+      BACKUP_MAX_AGE_MIN: ${BACKUP_MAX_AGE_MIN:-1380}
     volumes:
       - ./backups:/backups
+    # Wall-clock cadence, not sleep-driven: Docker Desktop's VM stops counting
+    # while the host sleeps, so a `sleep 86400` here stretched to 4-5 real days
+    # on a laptop. Poll often and dump only when the newest good dump has aged
+    # out, so a wake-up catches up within a minute (#497).
     entrypoint:
       - /bin/sh
       - -c
       - >
         while true; do
-          ts=$$(date -u +%Y%m%dT%H%M%SZ);
-          pg_dump -h db -U ${POSTGRES_USER:-brainiac} -d ${POSTGRES_DB:-brainiac} --clean --if-exists | gzip > /backups/brainiac-$$ts.sql.gz &&
-          echo "backup: wrote brainiac-$$ts.sql.gz";
-          ls -1t /backups/brainiac-*.sql.gz | tail -n +15 | xargs -r rm -f;
-          sleep 86400;
+          if [ -z "$$(find /backups -name 'brainiac-*.sql.gz' -size +200c -mmin -$$BACKUP_MAX_AGE_MIN)" ]; then
+            ts=$$(date -u +%Y%m%dT%H%M%SZ);
+            tmp="/backups/.brainiac-$$ts.part";
+            if pg_dump -h db -U ${POSTGRES_USER:-brainiac} -d ${POSTGRES_DB:-brainiac} --clean --if-exists -Z 6 > "$$tmp" && gzip -t "$$tmp"; then
+              mv "$$tmp" "/backups/brainiac-$$ts.sql.gz";
+              echo "backup: wrote brainiac-$$ts.sql.gz";
+              ls -1t /backups/brainiac-*.sql.gz | tail -n +15 | xargs -r rm -f;
+            else
+              rm -f "$$tmp";
+              echo "backup: dump failed, previous backups kept — retrying in a minute";
+            fi;
+          fi;
+          sleep 60;
         done
     healthcheck:
-      # Healthy once a recent dump exists (the loop writes one immediately on boot).
-      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'brainiac-*.sql.gz' -mmin -1500)\""]
+      # Healthy once a non-empty dump younger than the age cap exists. The size
+      # floor matters: a failed dump used to leave a 20-byte file that passed; an
+      # empty-schema dump is ~390 bytes, so the floor sits well below it.
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'brainiac-*.sql.gz' -size +200c -mmin -$$((BACKUP_MAX_AGE_MIN + 120)))\""]
       interval: 60s
       timeout: 5s
       retries: 3
