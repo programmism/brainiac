@@ -21,11 +21,12 @@ Either a host cron:
 dumps in `./backups` and takes a new one whenever the newest good dump is older than
 `BACKUP_MAX_AGE_MIN` (default 1380, i.e. 23 hours).
 
-The sidecar checks that age every minute rather than sleeping a day between dumps. On a laptop the
-Docker VM stops counting while the host sleeps, so a day-long `sleep` drifts into four- and five-day
-gaps; polling against file mtimes keeps the cadence on wall-clock time and catches up within a minute
-of the host waking. Dumps still only happen while the host is awake — nothing can dump a database on
-a sleeping machine.
+The sidecar re-checks that age every `BACKUP_POLL_SEC` (default 3600) rather than sleeping a day
+between dumps. On a laptop the Docker VM stops counting while the host sleeps, so a day-long `sleep`
+drifts into four- and five-day gaps; polling against file mtimes keeps the cadence on wall-clock time
+and catches up within the hour of the host waking. The healthcheck allows two hours past the cap, so
+a catch-up that lands late in the poll window never shows as unhealthy. Dumps still only happen while
+the host is awake — nothing can dump a database on a sleeping machine.
 
 ## Restore
 **Destructive** — replaces the current database contents.

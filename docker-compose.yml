@@ -148,12 +148,15 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:-brainiac}
       # How old the newest good dump may get before a new one is taken.
       BACKUP_MAX_AGE_MIN: ${BACKUP_MAX_AGE_MIN:-1380}
+      # How often that age is checked. Kept well inside the two hours of slack
+      # the healthcheck allows past the cap, so a late catch-up never flaps it.
+      BACKUP_POLL_SEC: ${BACKUP_POLL_SEC:-3600}
     volumes:
       - ./backups:/backups
     # Wall-clock cadence, not sleep-driven: Docker Desktop's VM stops counting
     # while the host sleeps, so a `sleep 86400` here stretched to 4-5 real days
-    # on a laptop. Poll often and dump only when the newest good dump has aged
-    # out, so a wake-up catches up within a minute (#497).
+    # on a laptop. Poll hourly and dump only when the newest good dump has aged
+    # out, so a wake-up catches up within the hour (#497).
     entrypoint:
       - /bin/sh
       - -c
@@ -168,10 +171,10 @@ services:
               ls -1t /backups/brainiac-*.sql.gz | tail -n +15 | xargs -r rm -f;
             else
               rm -f "$$tmp";
-              echo "backup: dump failed, previous backups kept — retrying in a minute";
+              echo "backup: dump failed, previous backups kept — retrying on the next poll";
             fi;
           fi;
-          sleep 60;
+          sleep $$BACKUP_POLL_SEC;
         done
     healthcheck:
       # Healthy once a non-empty dump younger than the age cap exists. The size
