@@ -17,7 +17,7 @@ const (
 	maxRecallNodes      = 8  // hard ceiling on admitted nodes (lexical mentions + vector neighbors)
 	minMentionLen       = 2  // ignore name/alias mentions shorter than this many alphanumeric chars
 	maxEdgesPerNode     = 50 // bound hub-node fan-out (#73)
-	maxRecallEdges      = 40 // cap the evidence bundle size (#73; tightened so the budget favors the most relevant nodes, traversed first)
+	maxRecallEdges      = 40 // cap the evidence bundle size (#73); collectEdges shares it out among the admitted nodes
 )
 
 // Node-relevance defaults for the vector candidate lists. The absolute limit
@@ -28,11 +28,22 @@ const (
 	NodeDistanceGap = 0.10
 )
 
-// RecallNode records the retrieval path that admitted an entity to the bundle.
+// RecallNode records the retrieval path that admitted an entity to the bundle,
+// and how much of that entity's neighbourhood the edge budget had room for.
 type RecallNode struct {
 	model.Node
 	Reason   string   `json:"reason"`
 	Distance *float64 `json:"distance,omitempty"` // cosine distance for semantic hits
+	// EdgesShown is how many of this entity's relationships are in Edges.
+	EdgesShown int `json:"edges_shown"`
+	// EdgesOmitted is how many more it has that the budget had no room for.
+	// Without this a reader cannot tell a trimmed entity from one that has no
+	// relationships at all — both arrive with nothing attached.
+	EdgesOmitted int `json:"edges_omitted,omitempty"`
+	// EdgesOmittedIsFloor marks an entity whose fan-out reached the per-entity
+	// fetch limit, so EdgesOmitted counts only what was looked at: there are at
+	// least that many more, possibly more still.
+	EdgesOmittedIsFloor bool `json:"edges_omitted_is_floor,omitempty"`
 }
 
 // RecallResult is the evidence bundle for Claude to synthesize an answer with
@@ -52,8 +63,11 @@ type RecallResult struct {
 	// ScopeFallback is true when a scoped query found nothing in its project and
 	// every returned result is global — i.e. the results don't belong to the
 	// requested project (#143).
-	Scope                string `json:"scope"`
-	ScopeFallback        bool   `json:"scope_fallback"`
+	Scope         string `json:"scope"`
+	ScopeFallback bool   `json:"scope_fallback"`
+	// EdgesTruncated reports that the edge budget bound this answer: at least
+	// one admitted entity has relationships that did not fit.
+	EdgesTruncated       bool `json:"edges_truncated"`
 	bestChunkDistance    *float64
 	bestNameDistance     *float64
 	bestSummaryDistance  *float64
@@ -127,25 +141,21 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 	summaries := c.eligibleNodeHits(nodeHits, "semantic")
 	res.Nodes = rrfFuse(maxRecallNodes, func(n RecallNode) string { return n.ID }, nil, mentions, identifiers, names, summaries)
 
-	// 3. Traverse edges (incl. supersedes history) for the admitted nodes, in
-	//    priority order. Bound hub-node fan-out (#73) and resolve endpoint metadata
-	//    in one batch after traversal (#221).
-	seenEdge := make(map[string]bool)
-	var collected []model.Edge
-	for _, n := range res.Nodes {
-		if len(collected) >= maxRecallEdges {
-			break
-		}
-		edges, err := store.EdgesForNodeInLens(ctx, c.pool, n.ID, true, maxEdgesPerNode, wall, lens)
-		if err != nil {
-			return nil, fmt.Errorf("traverse edges: %w", err)
-		}
-		for _, e := range edges {
-			if seenEdge[e.ID] || len(collected) >= maxRecallEdges {
-				continue
-			}
-			seenEdge[e.ID] = true
-			collected = append(collected, e)
+	// 3. Traverse edges (incl. supersedes history) for the admitted nodes and
+	//    divide the budget among them (see collectEdges, which replaces the
+	//    first-come rule of #73). Endpoint metadata is resolved in one batch
+	//    after traversal (#221).
+	collected, tallies, err := c.collectEdges(ctx, res.Nodes, wall, lens)
+	if err != nil {
+		return nil, err
+	}
+	for i, n := range res.Nodes {
+		t := tallies[n.ID]
+		res.Nodes[i].EdgesShown = t.shown
+		res.Nodes[i].EdgesOmitted = t.omitted
+		res.Nodes[i].EdgesOmittedIsFloor = t.atLimit && t.omitted > 0
+		if t.omitted > 0 {
+			res.EdgesTruncated = true
 		}
 	}
 

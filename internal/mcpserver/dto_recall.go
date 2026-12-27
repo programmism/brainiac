@@ -11,6 +11,12 @@ type recallNodeDTO struct {
 	nodeDTO
 	Reason   string   `json:"reason" jsonschema:"mention for a whole name or alias match, identifier for an identifier token match, name_semantic for a name embedding match, semantic for a summary embedding match"`
 	Distance *float64 `json:"distance,omitempty" jsonschema:"cosine distance for a semantic match (lower is closer)"`
+	// How much of this entity's neighbourhood the shared edge budget had room
+	// for. Without these a trimmed entity and one with no relationships at all
+	// arrive looking identical.
+	EdgesShown          int  `json:"edges_shown" jsonschema:"how many of this entity's relationships are in the edges list below"`
+	EdgesOmitted        int  `json:"edges_omitted,omitempty" jsonschema:"how many more relationships it has that the bundle had no room for: ask for this entity directly to see them"`
+	EdgesOmittedIsFloor bool `json:"edges_omitted_is_floor,omitempty" jsonschema:"true when edges_omitted counts only what was looked at, so there are at least that many more"`
 }
 
 // relatedEntityDTO is a neighbour hint. It is a distance, not a relationship:
@@ -36,4 +42,7 @@ type recallOut struct {
 	// query found nothing in its project and every result is global (#143).
 	Scope         string `json:"scope"`
 	ScopeFallback bool   `json:"scope_fallback,omitempty"`
+	// EdgesTruncated says the edge budget bound this answer: at least one
+	// entity above has relationships that did not fit.
+	EdgesTruncated bool `json:"edges_truncated,omitempty" jsonschema:"true when the edge budget left relationships out; per-entity counts say which"`
 }

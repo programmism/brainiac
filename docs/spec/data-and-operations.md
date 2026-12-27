@@ -104,7 +104,7 @@ writes and `/logs` from a per-token principal. Destructive operations (`erase`, 
 delete/handoff, retention sweep) are CLI-only on every deployment.
 
 **Retrieval flow (`recall`):** hybrid chunk search → entity nodes (whole-name and identifier matches and independent
-`name_embedding` and `summary_embedding` neighbor lists, §10) → traverse edges in relevance order. Clients cite the provenance
+`name_embedding` and `summary_embedding` neighbor lists, §10) → traverse the admitted entities' edges. Clients cite the provenance
 returned with chunks and edges. The traversal carries the project lens: with a `project` asked for, an
 edge is returned only when **both** of its endpoints are in that project or global, so a hub two
 projects share does not hand one of them the other's facts (#484). The narrowing is in the query, ahead
@@ -117,7 +117,16 @@ a neighbour is computed within one `scope_key`. For compatibility, MCP always re
 
 Each recalled node includes a `reason` of `mention` (whole name or alias in the query), `identifier`
 (identifier in a name or alias), `name_semantic` (name embedding match), or `semantic` (summary embedding match). Vector results include cosine
-`distance`, including zero. Each vector list applies the same configured absolute distance cutoff
+`distance`, including zero.
+
+**Dividing the edge budget.** A bundle carries at most a fixed number of edges. One is reserved for each
+admitted entity and the rest go in rank order, so every admitted entity with an edge inside the lens
+keeps at least one while the most relevant entity keeps its depth. The earlier first-come rule let one
+entity take the whole budget and returned the lowest-ranked entities with nothing attached,
+indistinguishable from entities that have none; an equal share for everyone overcorrects the other way. Each node reports `edges_shown`
+and `edges_omitted`, with `edges_omitted_is_floor` when its fan-out reached the per-node fetch limit and
+the count is a lower bound; the bundle sets `edges_truncated` when anything was left out. Order within
+one entity is newest first. Each vector list applies the same configured absolute distance cutoff
 and its own relative gap from its nearest hit. All lists use the same project lens and namespace wall.
 
 **Related entities (off by default).** With `retrieval.related_entities` on, the bundle carries a

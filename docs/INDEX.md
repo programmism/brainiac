@@ -53,7 +53,7 @@ Logic lives in `internal/core` **only**. `cmd/*`, `internal/server`, `internal/m
 
 | Operation | File in `internal/core` |
 |---|---|
-| `Search` · `Recall` · `GetNode` / `GetNodeAsOf` | `search.go` · `recall.go` · `getnode.go` |
+| `Search` · `Recall` · `GetNode` / `GetNodeAsOf` | `search.go` · `recall.go` (+ `recall_edges.go`, the edge budget) · `getnode.go` |
 | `Remember` · `Link` · `Supersede` · `Rollup` · `Disambiguate` | `remember.go` · `link.go` · `supersede.go` · `rollup.go` · `disambiguate.go` |
 | `Ingest` / `IngestText` · `ApplyChanges` / `SyncDeletions` | `ingest.go` · `watch.go` |
 | `Consolidate` · `ApplyMerge` · `Split` · `ProposeMerges` | `consolidate.go` · `split.go` · `lifecycle.go` |

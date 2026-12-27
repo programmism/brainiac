@@ -82,6 +82,9 @@ func recallCmd() *cobra.Command {
 			if res.ScopeFallback {
 				fmt.Fprintf(out, "(no results in %s — showing global memory)\n", res.Scope)
 			}
+			if res.EdgesTruncated {
+				fmt.Fprintln(out, "(the edge budget was spent; entities below say what was left out)")
+			}
 			fmt.Fprintln(out, "nodes:")
 			for _, n := range res.Nodes {
 				fmt.Fprintf(out, "  %s", n.CanonicalName)
@@ -90,6 +93,13 @@ func recallCmd() *cobra.Command {
 				}
 				if len(n.Aliases) > 0 {
 					fmt.Fprintf(out, " (aka: %s)", strings.Join(n.Aliases, ", "))
+				}
+				if n.EdgesOmitted > 0 {
+					more := ""
+					if n.EdgesOmittedIsFloor {
+						more = "+"
+					}
+					fmt.Fprintf(out, " — %d relationship(s) shown, %d%s not", n.EdgesShown, n.EdgesOmitted, more)
 				}
 				fmt.Fprintln(out)
 				if n.Summary != "" {

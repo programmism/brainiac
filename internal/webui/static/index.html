@@ -303,7 +303,9 @@
           const aka = (n.aliases && n.aliases.length) ? ` <span class="meta">(aka: ${esc(n.aliases.join(', '))})</span>` : '';
           const summary = n.summary ? `<div class="meta">${esc(n.summary)}</div>` : '';
           const rollup = n.rollup ? `<div class="meta">📋 ${esc(n.rollup)}</div>` : '';
-          return `<div class="edge"><a href="#node/${esc(n.id)}" class="name">${esc(n.canonical_name)}</a>${type}${aka}${summary}${rollup}</div>`;
+          const trimmed = n.edges_omitted
+            ? ` <span class="meta">(${n.edges_shown} of its relationships shown, ${n.edges_omitted}${n.edges_omitted_is_floor ? '+' : ''} left out)</span>` : '';
+          return `<div class="edge"><a href="#node/${esc(n.id)}" class="name">${esc(n.canonical_name)}</a>${type}${aka}${trimmed}${summary}${rollup}</div>`;
         }).join('') || '<div class="empty">no entities</div>';
         const edges = (r.Edges || []).map(e =>
           `<div class="edge"><span class="name">${esc(e.FromName)}</span> —${esc(e.Edge.type)}→ <span class="name">${esc(e.ToName)}</span>` +
