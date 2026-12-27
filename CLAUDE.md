@@ -15,6 +15,10 @@ the owning `docs/spec/` file and append a decision entry:
 - `### YYYY-MM-DD — Title (#issue)` at the top of the matching topic file in `docs/decisions/log/`,
 - plus its one line in [docs/decisions/log/INDEX.md](docs/decisions/log/INDEX.md).
 
+If the change alters what a user sees or does, the in-app help changes with it:
+`internal/webui/static/help/*.html`, same PR. Tests pin the numbers and verbs it quotes, so a stale
+page fails the build rather than the reader.
+
 When fixing a bug, document the constraint or edge case if it isn't covered. Code says *what*; the spec
 says *why*.
 

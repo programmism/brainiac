@@ -1,0 +1,15 @@
+/* Styles for the Help section only (#501). Scoped under #help so the page's
+   global rules for h3, td and .help do not reach the prose. */
+#help { max-width: 70ch; }
+#help-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 18px; }
+#help .help-link { padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
+#help .help-link:hover { color: var(--fg); }
+#help .help-link.active { background: var(--panel); color: var(--fg); }
+#help h2 { font-size: 20px; margin: 0 0 16px; }
+#help h4 { font-size: 15px; margin: 22px 0 6px; color: var(--fg); }
+#help p { margin: 0 0 10px; }
+#help code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+#help table { margin: 10px 0 14px; }
+#help td { padding: 6px 10px; vertical-align: top; text-align: left; }
+#help td:first-child { color: var(--accent); white-space: nowrap; width: 1%; }
+#help td:last-child { text-align: left; font-variant-numeric: normal; }

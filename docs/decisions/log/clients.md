@@ -2,6 +2,30 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — The app explains itself, in the app (#501)
+
+The interface taught nothing. A newcomer met ten tabs, a token field and a force-directed graph, with
+no page saying what the memory is, what the verbs do, or which tab was theirs; the spec and this log
+are written for contributors. A **Help** tab now sits on the reading side of the tab bar, with seven
+pages: what the system is, putting things in, getting things out, when it is wrong, the librarian, why
+a fact ages, and the tabs themselves.
+
+The prose lives in `internal/webui/static/help/*.html`, one file per page, fetched by `help.js` and
+rendered into the section. Three reasons, in order. `index.html` is the last entry in `.filesize-allow`
+and anything appended there grows the one file the cap already forgives. Help is text, and text edited
+as text stays editable by whoever notices it is wrong — not as a string inside a script. And a page per
+topic keeps each under the line cap as the system grows.
+
+Keeping it current is the part that will decay first, so it is not left to discipline. Three tests hold
+it: `internal/webui` serves every page `help.js` offers, `internal/core` pins the numbers the help
+quotes to the constants they come from (the recall budget, the half-lives, the confirmation stretch,
+the review threshold), and `internal/mcpserver` checks that every verb the help teaches is a registered
+tool and is still explained on the page that claims it. Change the budget and the help test fails in
+the same PR, which is the point.
+
+Styles are scoped under `#help` in their own stylesheet: the page's global rules right-align the last
+cell of every table and uppercase every `h3`, which is right for a metrics table and wrong for prose.
+
 ### 2026-12-17 — Writing to the memory from the browser (#491)
 
 The WebUI could read everything and add nothing: capture was MCP- and CLI-only, so anyone without an

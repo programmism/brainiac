@@ -1,0 +1,61 @@
+<h2>The tabs here</h2>
+
+<p>Four of these are for reading the memory, one writes to it, and the rest are
+for whoever runs the deployment. If you came to look something up, the first
+group is all you need.</p>
+
+<h4>For reading</h4>
+
+<p><b>Search</b> — a phrase in, the closest stored passages out, each with its
+distance and its source. Read the original words.</p>
+
+<p><b>Recall</b> — a question in, a bundle out: entities, the relationships
+between them with their reasons, and the passages behind them. Note the
+"<em>n</em> of its relationships shown" marker on an entity — that is the
+answer telling you it was trimmed.</p>
+
+<p><b>Browse</b> — every entity, newest first, with no question needed. Filter
+by name, project or type. Filtering by a project shows that project plus
+global.</p>
+
+<p><b>Graph</b> — a bounded picture of entities and the relationships between
+them. Good for seeing shape and islands; hover an edge for its reason, click a
+dot to open the entity.</p>
+
+<p>Clicking any entity name anywhere opens its <b>page</b>: the full record,
+every relationship in and out, retired ones behind a toggle, and the address
+in the URL so it can be linked and reloaded.</p>
+
+<h4>For writing</h4>
+
+<p><b>Capture</b> — add an entity, or link two of them with a reason, from the
+browser. It needs the deployment to allow writes and a token in the field at
+the top of the page; without either, the buttons are disabled and say so. A
+link with an empty reason is refused here.</p>
+
+<h4>For whoever runs it</h4>
+
+<p><b>Consolidate</b> — the librarian's queue: duplicates, conflicts, faded
+claims, orphans, split candidates, rollups, and the pairs waiting for an
+answer. This is where proposals get approved or dismissed.</p>
+
+<p><b>Proposals</b> — entities and relationships a local model pulled out of
+imported documents, invisible to search until approved. Empty unless that
+extractor is switched on.</p>
+
+<p><b>Health</b> — the shape of the corpus: how many passages, entities and
+relationships, how many are historical, relationships per entity. Worth a look
+before trusting a thin recall.</p>
+
+<p><b>System</b> — how the deployment itself is doing: ok, warn or critical,
+uptime, memory against the container limit, database size, connection
+saturation.</p>
+
+<p><b>Logs</b> — recent application and access lines, newest last, secrets
+removed. Hover a line to copy it.</p>
+
+<h4>The token field</h4>
+
+<p>It appears only when it can matter. On an ordinary deployment it enables the
+write actions. Where the deployment isolates namespaces, reads need it too, and
+the field says which of the two applies.</p>

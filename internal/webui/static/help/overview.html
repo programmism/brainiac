@@ -1,0 +1,49 @@
+<h2>What this is</h2>
+
+<p>Brainiac is a memory that agents and people share. An agent forgets everything
+when a conversation ends; this does not. What goes in here is what you want
+remembered next week, by whoever asks next — a decision and the reason behind
+it, how two systems relate, what somebody tried and why it did not work.</p>
+
+<p>It is <em>not</em> a wiki and not a chat log. Nothing is stored just because
+it was said.</p>
+
+<h4>Two layers in one database</h4>
+
+<p><b>Documents, cut into chunks.</b> A page you import is split into passages
+and each passage is stored with a numeric fingerprint of its meaning. Asking a
+question finds passages that <em>mean</em> something close, even when none of
+your words appear in them. Every chunk keeps the address it came from, so an
+answer can be traced back.</p>
+
+<p><b>A graph of entities.</b> An <b>entity</b> is a thing worth naming: a
+service, a person, a decision, a constraint. A <b>relationship</b> joins two of
+them and says how — <code>depends_on</code>, <code>owns</code>,
+<code>supersedes</code>, <code>caused_by</code>, and so on.</p>
+
+<p>The two layers answer different questions. The chunks say <em>what was
+written</em>. The graph says <em>how things stand</em>, in one line each,
+without you having to re-read the page it came from.</p>
+
+<h4>Every relationship records why</h4>
+
+<p>This is the part that makes the graph worth keeping. An edge that says only
+<code>A depends_on B</code> is a fact you cannot check later: you do not know
+who claimed it, from what, or whether the reason still holds. An edge that
+also says <em>"B is the only service holding the rate cache, so A cannot
+start without it"</em> can be checked, argued with, and retired when it stops
+being true.</p>
+
+<p>So the reason is not an optional note. The Capture form refuses to save a
+relationship without one.</p>
+
+<h4>Projects</h4>
+
+<p>Every entity either belongs to a <b>project</b> or sits in the <b>global</b>
+pool. Two entities with the same name in different projects are two different
+things — that is what the project tag is for. Something that is genuinely
+shared, like a person or a vendor, belongs in global, where every project can
+see it.</p>
+
+<p>Reading works the same way: ask inside a project and you get that project
+plus global, not somebody else's.</p>
