@@ -132,3 +132,35 @@ func TestEvalRejectsConflictingExpectations(t *testing.T) {
 		t.Fatalf("Eval error = %v, want conflicting expectations error", err)
 	}
 }
+
+// An entity the bundle admitted, which has relationships and was shown none of
+// them, fails its query whatever else that query expected: no golden case wants
+// an answer that reads thin when it is in fact trimmed.
+func TestStarvedEntityFailsItsQuery(t *testing.T) {
+	bundle := &RecallResult{
+		Nodes: []RecallNode{
+			{Node: model.Node{CanonicalName: "Shown"}, EdgesShown: 3},
+			{Node: model.Node{CanonicalName: "Childless"}}, // no relationships at all: fine
+			{Node: model.Node{CanonicalName: "Starved"}, EdgesOmitted: 4},
+		},
+	}
+	got := scoreGoldenQuery(GoldenQuery{Query: "q", ExpectedNodes: []string{"Shown"}}, bundle)
+
+	if len(got.StarvedNodes) != 1 || got.StarvedNodes[0] != "Starved" {
+		t.Fatalf("starved entities: got %v, want [Starved]", got.StarvedNodes)
+	}
+	if got.Passed() {
+		t.Error("a query that starved an entity passed")
+	}
+
+	// And the run counts it, so the gate can refuse on it.
+	if res := summarizeEval([]QueryResult{got}, 5); res.StarvedQueries != 1 {
+		t.Errorf("starved queries counted: %d, want 1", res.StarvedQueries)
+	}
+
+	// Without the starved entity the same case passes, so nothing else changed.
+	bundle.Nodes = bundle.Nodes[:2]
+	if ok := scoreGoldenQuery(GoldenQuery{Query: "q", ExpectedNodes: []string{"Shown"}}, bundle); !ok.Passed() {
+		t.Errorf("a clean bundle failed: %+v", ok)
+	}
+}

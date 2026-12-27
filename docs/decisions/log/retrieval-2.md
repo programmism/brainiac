@@ -2,6 +2,26 @@
 
 Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
 
+### 2026-12-27 — The golden set can see how the edge budget is divided
+
+The change that shares out the edge budget shipped with no end-to-end guard, and the reason was
+measurable: run the golden set against the build before that change and the build after it, on one
+database, and every number matches to the digit. Its whole curated graph holds fewer relationships than
+a single bundle may carry, so no query it asks can produce a trimmed answer, and a rule about trimming
+cannot be told from its absence.
+
+Two parts fix that. The harness now reports any entity a bundle admitted that has relationships inside
+the lens and was shown none of them, fails that query, and fails the run when the count is non-zero.
+This needs no expectation in the file: there is no query for which showing an entity with none of its
+relationships is the right answer, so it is an invariant rather than a per-case hope. And the seed grows
+one shape the budget cannot hold — three entities whose fan-out is large enough that any two of them
+already exceed it, so whichever is ranked last was previously shown nothing at all.
+
+Verified against the old rule with the new harness: four queries report a starved entity and the run
+exits non-zero. Against the current rule none do. The shape is deliberately off the corpus's domain, and
+the existing numbers are unchanged with it seeded: source recall@k stays whole, every expected node is
+still found, and the negatives report exactly as before.
+
 ### 2026-12-27 — The edge budget is shared out, not handed to whoever asks first
 
 The bundle holds at most forty relationships. Until now they went to the admitted entities in rank

@@ -114,6 +114,9 @@
   { "query": "how often does the tiering worker recompute chunk access frequency", "expected_empty": true, "negative_group": "near_domain" },
   { "query": "where are archive restores rate limited during a surge in retrievals", "expected_empty": true, "negative_group": "near_domain" },
 
+  { "query": "what do the survey rig, survey log and survey crate each record at a marker",
+    "expected_nodes": ["Survey rig", "Survey log", "Survey crate"] },
+
   { "query": "when was receiver calibration Fern-315 completed", "expected_empty": true, "negative_group": "absent_identifier" },
   { "query": "which antenna is listed under Alder-314", "expected_empty": true, "negative_group": "absent_identifier" },
   { "query": "what did receiver inspection Fern-31 find", "expected_empty": true, "negative_group": "absent_identifier" }

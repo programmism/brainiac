@@ -162,6 +162,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Retrieval & embeddings
 
+- `2026-12-27` [The golden set can see how the edge budget is divided](retrieval-2.md#2026-12-27--the-golden-set-can-see-how-the-edge-budget-is-divided)
 - `2026-12-27` [The edge budget is shared out, not handed to whoever asks first](retrieval-2.md#2026-12-27--the-edge-budget-is-shared-out-not-handed-to-whoever-asks-first)
 - `2026-12-17` [A project's recall stays inside its project](retrieval-2.md#2026-12-17--a-projects-recall-stays-inside-its-project)
 - `2026-12-16` [Related entities, in their own section and off by default](retrieval-2.md#2026-12-16--related-entities-in-their-own-section-and-off-by-default)

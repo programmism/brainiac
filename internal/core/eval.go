@@ -59,6 +59,10 @@ type QueryResult struct {
 	Distances            EvalDistances `json:"nearest_distances"`
 	IdentifierTokens     int           `json:"identifier_tokens"`
 	IdentifierCandidates int           `json:"identifier_candidates"`
+	// StarvedNodes are entities the bundle admitted that have relationships
+	// inside the lens and were shown none of them. There is no query for which
+	// that is correct, so it fails the case whatever else it expected.
+	StarvedNodes []string `json:"starved_nodes,omitempty"`
 }
 
 // Empty reports whether Recall returned an empty bundle.
@@ -68,6 +72,9 @@ func (q QueryResult) Empty() bool {
 
 // Passed checks the source hit, graph matches and empty-bundle expectation for one query.
 func (q QueryResult) Passed() bool {
+	if len(q.StarvedNodes) > 0 {
+		return false
+	}
 	if q.ExpectedEmpty {
 		return q.Empty()
 	}
@@ -77,14 +84,17 @@ func (q QueryResult) Passed() bool {
 
 // EvalResult aggregates a run (SYSTEM.md §9).
 type EvalResult struct {
-	K                   int                      `json:"k"`
-	Queries             int                      `json:"queries"`
-	SourceQueries       int                      `json:"source_queries"`
-	RecallAtK           float64                  `json:"recall_at_k"`        // fraction of source queries with ≥1 expected in top-k
-	MeanSourceRecall    float64                  `json:"mean_source_recall"` // mean of per-source-query found/expected
-	Nodes               EvalMatches              `json:"nodes"`
-	Edges               EvalMatches              `json:"edges"`
-	Negatives           EvalNegatives            `json:"negatives"`
+	K                int           `json:"k"`
+	Queries          int           `json:"queries"`
+	SourceQueries    int           `json:"source_queries"`
+	RecallAtK        float64       `json:"recall_at_k"`        // fraction of source queries with ≥1 expected in top-k
+	MeanSourceRecall float64       `json:"mean_source_recall"` // mean of per-source-query found/expected
+	Nodes            EvalMatches   `json:"nodes"`
+	Edges            EvalMatches   `json:"edges"`
+	Negatives        EvalNegatives `json:"negatives"`
+	// StarvedQueries counts cases where some admitted entity was shown none of
+	// its relationships — a bundle that looks thin rather than trimmed.
+	StarvedQueries      int                      `json:"starved_queries,omitempty"`
 	NegativeGroups      map[string]EvalNegatives `json:"negative_groups,omitempty"`
 	PerQuery            []QueryResult            `json:"per_query"`
 	DistanceComparisons []EvalDistanceComparison `json:"distance_comparisons,omitempty"`
@@ -134,6 +144,9 @@ func summarizeEval(results []QueryResult, k int) *EvalResult {
 			}
 			sumRecall += q.Recall
 		}
+		if len(q.StarvedNodes) > 0 {
+			res.StarvedQueries++
+		}
 		if q.ExpectedEmpty {
 			res.Negatives = res.Negatives.record(q.Empty())
 			if q.NegativeGroup != "" {
@@ -177,12 +190,27 @@ func scoreGoldenQuery(g GoldenQuery, bundle *RecallResult) QueryResult {
 			Chunk: bundle.bestChunkDistance, NodeName: bundle.bestNameDistance, NodeSummary: bundle.bestSummaryDistance,
 		},
 		IdentifierTokens: bundle.identifierTokens, IdentifierCandidates: bundle.identifierCandidates,
+		StarvedNodes: starvedNodes(bundle),
 	}
 	q.Hit = q.Found > 0
 	if q.Expected > 0 {
 		q.Recall = float64(q.Found) / float64(q.Expected)
 	}
 	return q
+}
+
+// starvedNodes lists entities the bundle admitted, which have relationships
+// inside the lens, and which were shown none of them. The edge budget is shared
+// so that this cannot happen; a case that produces one is reporting a bundle
+// that reads as thin when it is in fact trimmed.
+func starvedNodes(bundle *RecallResult) []string {
+	var starved []string
+	for _, n := range bundle.Nodes {
+		if n.EdgesShown == 0 && n.EdgesOmitted > 0 {
+			starved = append(starved, n.CanonicalName)
+		}
+	}
+	return starved
 }
 
 func countEvalMatches[T comparable](expected []T, returned map[T]bool) int {
