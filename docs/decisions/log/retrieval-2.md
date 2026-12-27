@@ -2,6 +2,38 @@
 
 Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
 
+### 2026-12-27 — The edge budget is shared out, not handed to whoever asks first
+
+The bundle holds at most forty relationships. Until now they went to the admitted entities in rank
+order, each taking as many as it had until the budget ran out, which is what #73 set down on
+2026-07-01. That entry gave the reason as stopping a hub entity flooding the bundle, and the mechanism
+was a per-entity fetch limit of fifty alongside a total cap of a hundred. The total was later lowered
+to forty and the per-entity limit stayed at fifty, so the limit became larger than the whole budget
+and one entity could again take all of it. The guard had been above what it guarded ever since.
+
+What the read log showed was duller than a hub and more common. The budget bound a minority of reads,
+and most of those happened in scopes holding no hub at all: a recall admits several entities, a handful
+of ordinary fan-out already add up past the cap, and the lowest-ranked of them came back with nothing
+attached. Nothing in the bundle distinguished that from an entity that has no relationships at all, so
+a reader could not tell a trimmed answer from a thin one.
+
+The budget is now shared: one relationship reserved for each admitted entity, then the rest handed out
+in rank order exactly as before. Every admitted entity with a relationship inside the lens keeps at
+least one, and the most relevant entity keeps its depth. Dealing the whole budget round by round was
+tried first and rejected — on a realistic spread it cut the top-ranked entity to under half its
+relationships in order to give single ones to the least relevant entity in the bundle, which pays for
+a presence problem with a relevance one. One relationship is all it takes for an entity to stop
+looking empty. No slot is added either way: the cap is unchanged, and only whose relationships fill it
+changes. Each entity now reports how many of its relationships are shown and how many were left out,
+and marks the count a floor when its fan-out ran past the fetch limit, so what is missing is stated
+rather than inferred. Replaces #73 as the rule for dividing the budget; its per-entity fetch limit and
+the cap itself stand.
+
+Ordering within an entity is untouched, newest first. Relationships carry no embedding, so there is no
+relevance signal to rank them by, and ranking by freshness would differ from newest-first only through
+the half-lives of relationship types, which are about to change — two changes in one pass would hide
+which one did the work.
+
 ### 2026-12-17 — A project's recall stays inside its project
 
 Scoping picked which nodes a recall admitted and then stopped. The walk that follows those nodes'

@@ -26,7 +26,7 @@ Primary agent access is over **MCP** (stdio), not this API — see
 | `/health` | — | corpus/graph health metrics + version + p50/p95 latency |
 | `/system` | — | process + container memory, DB size, pool saturation, derived status |
 | `/search` | `q` (required), `k`, `project` | ranked chunk hits (hybrid dense+FTS) |
-| `/recall` | `q` (required), `project` | chunks + nodes + edges (with `why`) + `scope`/`scope_fallback` + legacy `EvidenceChunks` (always `null`) |
+| `/recall` | `q` (required), `project` | chunks + nodes (with `edges_shown`/`edges_omitted`) + edges (with `why`) + `scope`/`scope_fallback`/`edges_truncated` + legacy `EvidenceChunks` (always `null`) |
 | `/nodes` | `project`, `type`, `q`, `limit` (default 50, max 200), `cursor` | one page of entities, newest first, each with its current `edge_count`, plus `next_cursor` while more remain. Browsing, not search: `q` is a case-insensitive substring of the canonical name or an alias. `project` narrows to that project plus global. A cursor the caller did not get from a previous page is a `400`. |
 | `/node` | `name` or `id` (one required), `project`, `as_of` | one entity's full record + edges; `as_of` (RFC3339 / `YYYY-MM-DD`) returns its state at a past date |
 | `/graph` | `limit` | bounded node/edge snapshot for visualization |
