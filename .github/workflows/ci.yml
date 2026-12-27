@@ -126,8 +126,10 @@ jobs:
           set -uo pipefail
           # The sidecar keys off pg_dump's exit status; if that status ever hid
           # behind a pipe again, a dead database would silently "back up".
-          docker exec pg pg_dump -U postgres -d nosuchdb --clean --if-exists -Z 6 > bad.sql.gz 2>/dev/null
-          rc=$?
+          # The step's shell runs with -e, so catch the status instead of
+          # letting the expected failure abort the step.
+          rc=0
+          docker exec pg pg_dump -U postgres -d nosuchdb --clean --if-exists -Z 6 > bad.sql.gz 2>/dev/null || rc=$?
           [ "$rc" != "0" ] || { echo "::error::a dump of a missing database reported success"; exit 1; }
           size=$(wc -c < bad.sql.gz)
           [ "$size" -le 200 ] || { echo "::error::a failed dump left $size bytes that would pass the size floor"; exit 1; }
