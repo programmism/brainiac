@@ -37,3 +37,23 @@ remember "Receiver calibration Fern-314" "Switch the receiver to its internal re
 "$cli" remember "Spare antenna ledger" --alias "warehouse record Pine-314 revision" \
   --summary "The spare antenna is stored in the tall cabinet."
 remember "Receiver inspection Fern-3140" "Inspect the housing seal for cracks before attaching the receiver."
+
+# A shape the edge budget cannot hold, so the eval can see how it is divided
+# (the rest of this graph has far fewer relationships than the budget, so every
+# bundle it produces fits whole and tells a trimmed answer from a thin one
+# apart). Three entities whose fan-out is large enough that ANY TWO of them
+# already exceed the budget: whichever is ranked last used to be shown none of
+# its relationships. Deliberately off the corpus's domain so the existing
+# queries and negatives are unaffected.
+remember "Survey rig" "The rig carries the sampling head across a marked grid and logs a reading at each marker."
+remember "Survey log" "The log records which markers were read, in what order, and by which rig pass."
+remember "Survey crate" "The crate holds the physical samples lifted at a marker until they reach the bench."
+for i in $(seq -w 1 30); do
+  link "Survey rig" samples "Survey marker $i" "The rig takes a reading at every marker on the grid." orders
+  if [ "$i" -le 25 ]; then
+    link "Survey log" records "Survey marker $i" "The log keeps the reading order so a repeat pass can be compared." orders
+  fi
+  if [ "$i" -le 20 ]; then
+    link "Survey crate" stores "Survey marker $i" "Samples lifted at a marker travel in the crate until the bench logs them." orders
+  fi
+done

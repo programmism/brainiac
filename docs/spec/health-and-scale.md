@@ -65,6 +65,11 @@ Each entry in the [golden JSON](../../eval/golden.example.json) has a `query` an
 - `expected_nodes` lists exact canonical names in the returned nodes. `expected_edges` lists exact
   directed `{"from": "...", "type": "...", "to": "..."}` triples using canonical endpoint names and the
   stored type. The report counts node and edge matches independently across graph expectations.
+- An entity the bundle admitted that has relationships inside the lens and was shown **none** of them
+  fails its query on its own, and a non-zero count fails the run — there is no expectation to opt into,
+  because no query wants that answer. The set seeds one shape whose fan-out the edge budget cannot hold
+  (any two of its three entities already exceed it) so the division of that budget is exercised; the rest
+  of the graph fits whole and never trims a bundle.
 - `expected_empty: true` requires zero chunks, nodes and edges. These queries have no positive
   expectations. An optional `negative_group` labels a subset for separate reporting.
 - `weak_positive: true` marks an answerable query for the distance comparison. It requires positive

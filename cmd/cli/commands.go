@@ -81,6 +81,12 @@ func evalCmd() *cobra.Command {
 				return err
 			}
 			printEvalResult(cmd.OutOrStdout(), res)
+			// An entity admitted to a bundle and shown none of its relationships
+			// is wrong for every query, so it fails the run on its own — no flag
+			// to opt in, unlike the recall floor below.
+			if res.StarvedQueries > 0 {
+				return fmt.Errorf("%d quer(ies) returned an entity with relationships and showed none of them", res.StarvedQueries)
+			}
 			// --min-recall turns eval into a gate (CI regression guard, #216): a
 			// non-zero exit below the floor fails the job.
 			if minRecall > 0 && res.RecallAtK < minRecall {
@@ -101,6 +107,9 @@ func printEvalResult(out io.Writer, res *core.EvalResult) {
 	if res.Nodes.Expected+res.Edges.Expected > 0 {
 		fmt.Fprintf(out, "graph recall: %d/%d nodes  ·  %d/%d edges\n",
 			res.Nodes.Found, res.Nodes.Expected, res.Edges.Found, res.Edges.Expected)
+	}
+	if res.StarvedQueries > 0 {
+		fmt.Fprintf(out, "entities shown none of their relationships: %d quer(ies)\n", res.StarvedQueries)
 	}
 	if res.Negatives.Queries > 0 {
 		fmt.Fprintf(out, "empty bundles: %d/%d\n", res.Negatives.Empty, res.Negatives.Queries)
@@ -128,6 +137,9 @@ func printEvalResult(out io.Writer, res *core.EvalResult) {
 			mark = "ok  "
 		}
 		query := q.Query
+		if len(q.StarvedNodes) > 0 {
+			query += fmt.Sprintf("  (shown no relationships: %s)", strings.Join(q.StarvedNodes, ", "))
+		}
 		if q.IdentifierTokens > 0 {
 			query += fmt.Sprintf("  (identifier lookup: %d tokens, %d node candidates)", q.IdentifierTokens, q.IdentifierCandidates)
 		}
