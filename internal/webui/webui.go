@@ -1,6 +1,7 @@
-// Package webui serves the read-only WebUI — a single embedded static page that
-// calls the REST API (SYSTEM.md §6.2, ADR 0001). It is a client, not a home for
-// logic: all "smarts" stay in core, reached via /api.
+// Package webui serves the WebUI — an embedded static page, a script per
+// surface, and the Help section's prose, all calling the REST API
+// (SYSTEM.md §6.2, ADR 0001). It is a client, not a home for logic: all
+// "smarts" stay in core, reached via /api.
 package webui
 
 import (

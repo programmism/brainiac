@@ -1,0 +1,61 @@
+<h2>Getting things out</h2>
+
+<h4>search — find the passage</h4>
+
+<p>Give it a phrase and it returns the stored passages closest in meaning. It
+matches on both at once — meaning, and the exact words — so an error code, an
+identifier or a config key still lands even though no two sentences around it
+are alike. Each result carries its distance (smaller is closer) and the address
+it came from. Use it when you want to read the original words.</p>
+
+<h4>recall — answer the question</h4>
+
+<p>Give it a question and it returns a <b>bundle</b>: the relevant entities,
+the relationships between them with their reasons, and the passages that back
+them. Use it for "why does X work this way" or "what did we decide about Y" —
+the relationships are what a plain text search cannot give you.</p>
+
+<p>Recall looks for entities four ways at once and then takes the best of all
+four: by the meaning of your question, by the meaning of entity names, by a
+name or alias appearing in your question word for word, and by identifiers such
+as
+<code>ABC-1234</code>.</p> <!-- lint-ok: a made-up ticket id, shown so a reader knows what an identifier looks like -->
+
+<h4>The project lens</h4>
+
+<p>Both can be narrowed to one project, and then they return that project plus
+global — never another project's memory. If the project has nothing to say, the
+answer falls back to global and tells you it did, so a thin answer is never
+mistaken for a confident one.</p>
+
+<p>In this interface Search and Recall span every project. An agent passes its
+own project with each call.</p>
+
+<h4>Why the answer is bounded</h4>
+
+<p>A bundle is sent into an agent's context window and is paid for by size, so
+it is capped:</p>
+
+<table>
+  <tr><td>entities</td><td>8 at most</td></tr>
+  <tr><td>relationships</td><td>40 at most, across the whole answer</td></tr>
+  <tr><td>passages</td><td>8 by default</td></tr>
+</table>
+
+<p>Those 40 relationships are shared out rather than handed to whoever is
+ranked first: every admitted entity is dealt one before the rest go by rank.
+Otherwise the top entity could take all forty and the rest would arrive looking
+as though they had no relationships at all.</p>
+
+<p>Which is the other half of the rule: <b>a trimmed answer says so</b>. Each
+entity reports how many of its relationships are shown and how many were left
+out, and a <code>+</code> on that number means "at least this many, possibly
+more" — the count stopped at the 50 relationships an answer looks at per
+entity. Nothing is silently dropped.</p>
+
+<h4>get_node — one entity, in full</h4>
+
+<p>Look an entity up by name or id and get its whole record and every
+relationship, current and retired, up to 50 of them. In this interface
+that is the entity page: click any name in a result to open it. The Browse tab
+lists entities with no question needed.</p>

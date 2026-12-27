@@ -1,0 +1,60 @@
+<h2>The librarian and the review queue</h2>
+
+<p>A memory that only grows turns into an attic. Something has to walk it,
+notice what has gone wrong, and say so. That walk is the <b>librarian pass</b>
+(<code>consolidate</code>), and what it produces is a <b>queue of questions</b>,
+not a list of fixes.</p>
+
+<h4>What a pass looks for</h4>
+
+<table>
+  <tr><td>duplicates</td><td>Entities that look like the same thing written twice</td></tr>
+  <tr><td>conflicts</td><td>Two relationships that cannot both be true — one owner, two answers</td></tr>
+  <tr><td>faded claims</td><td>Relationships whose freshness has decayed past half</td></tr>
+  <tr><td>flagged</td><td>Relationships whose source document changed under them</td></tr>
+  <tr><td>orphans</td><td>Entities with nothing attached, which no question will ever reach</td></tr>
+  <tr><td>split candidates</td><td>Entities repeating one kind of relationship so often they may be two things</td></tr>
+  <tr><td>rollups</td><td>Entities busy enough to deserve a written "current state of X"</td></tr>
+</table>
+
+<h4>Why it only proposes</h4>
+
+<p>A merge, a retirement or a split changes what the memory <em>claims</em>. A
+timer has no basis for any of those — it can see that two names look alike, not
+whether they are the same thing. So a pass proposes and records; a person
+answers. The single write a pass makes is re-flagging a relationship whose
+source changed, which is a fact about the source, not a judgement about the
+claim.</p>
+
+<p>It is off unless the deployment turns it on. Running on a timer had to wait
+for freshness, because under a plain age cutoff the first pass would have
+emptied years of backlog into one undifferentiated queue.</p>
+
+<h4>Pairs that are only a question</h4>
+
+<p>Two more queues hold pairs nobody has decided about yet.</p>
+
+<p><b>Near neighbours</b> — entities that sit close together by meaning but have
+no recorded relationship. Each pair is a number until somebody says what it
+means.</p>
+
+<p><b>Same name, different projects</b> — often one project's copy of something
+that should be shared. Usually the giveaway is that one side is a real entity
+and the other is a bare stub: no type, no summary, one relationship, left by a
+write that named the wrong project.</p>
+
+<p>Answering a pair (<code>review_pair</code>) takes one of four outcomes —
+they are one entity (<b>merge</b>), they are near but unrelated
+(<b>dismiss</b>), they disagree (<b>contradicts</b>), or there is a real
+relationship and you name it (<b>link</b>). Two entities that share a name take
+only the first two: if they are not the same thing, saying how they relate is
+somebody else's job. Every outcome needs a reason, and the answered pair stops
+coming back.</p>
+
+<h4>Extraction proposals</h4>
+
+<p>A separate queue, and empty unless the deployment runs a local model over
+imported text. That model reads documents as they arrive and suggests entities
+and relationships it found. They are invisible to search and recall until
+approved (<code>review_proposal</code>). Approving a relationship also
+promotes its two ends.</p>

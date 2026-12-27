@@ -1,0 +1,55 @@
+<h2>Why a fact goes stale</h2>
+
+<p>Nothing announces when it stops being true. A service gets rewritten, an
+owner changes team, a workaround becomes unnecessary — and the sentence in here
+still reads exactly as confident as the day it was written. So each claim
+carries a <b>freshness</b> that fades on its own, and fading is what puts it in
+front of a human.</p>
+
+<h4>Half-life</h4>
+
+<p>Freshness halves over a span that depends on the kind of relationship, not
+on how old the row is. A decision is not an observation:</p>
+
+<table>
+  <tr><td>decisions</td><td>2 years — <code>chose</code>, <code>rejected</code>, <code>caused_by</code>, <code>contradicts</code>: a decision stands until something replaces it, and a replacement gets recorded, not aged into</td></tr>
+  <tr><td>structure</td><td>1 year — <code>owns</code>, <code>part_of</code>, <code>instance_of</code>: what belongs to what changes slowly, and usually gets written down</td></tr>
+  <tr><td>observations</td><td>180 days — <code>depends_on</code>, <code>writes_to</code> and everything not yet classified: how a system behaves today</td></tr>
+</table>
+
+<p>Below half freshness a relationship joins the review queue, least fresh
+first. That is a prompt to look, not a verdict: nothing is retired by a clock.</p>
+
+<h4>Confirmation</h4>
+
+<p>Restating a fact is evidence that it still holds, so a restatement <em>is</em>
+the confirmation: saving an entity that already exists confirms it, and writing
+a relationship that already exists confirms that. Replaying an old assertion
+with its original date does not — that is history arriving late, not somebody
+checking. Writing a relationship does not confirm the two entities it joins
+either. And you can say "still true" outright, which is the strongest
+restatement there is.</p>
+
+<p>Each confirmation does two things: the clock restarts from that moment
+rather than from the row's birth, and the half-life itself stretches — by a
+factor of <code>1 + log2(1 + confirmations)</code>.</p>
+
+<p>So a once-stated observation fades in 6 months; confirmed once it takes
+twice as long, confirmed three times, three times as long. A fact that keeps
+being useful outlives one written down once and never touched. You can also
+confirm a relationship explicitly, which is the honest answer when you have
+just checked something and found it unchanged.</p>
+
+<h4>Why this and not an age cutoff</h4>
+
+<p>An age cutoff says only "older than N". Every relationship in a corpus
+crosses it on the same schedule, whatever it claims and however often anybody
+restated it, so the entire backlog arrives at once and "stale" stops meaning
+anything. Decay by kind, counted from the last confirmation, keeps the queue
+ordered by how much doubt there actually is.</p>
+
+<h4>History is kept</h4>
+
+<p>A retired relationship and a superseded entity stay in the database, marked
+historical. They are left out of ordinary answers and are still there when you
+want to ask what was believed at a given date.</p>

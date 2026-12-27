@@ -56,6 +56,7 @@
     .bar.warn > span { background:#e6b64c; } .bar.crit > span { background:#ff6b6b; }
     td:last-child { text-align:right; font-variant-numeric:tabular-nums; }
   </style>
+  <link rel="stylesheet" href="/help.css" />
 </head>
 <body>
   <header>
@@ -64,6 +65,7 @@
       <div class="tab active" data-tab="search">Search</div>
       <div class="tab" data-tab="recall">Recall</div>
       <div class="tab" data-tab="browse">Browse</div>
+      <div class="tab" data-tab="help">Help</div>
       <div class="tab" data-tab="capture">Capture</div>
       <div class="tab" data-tab="consolidate">Consolidate</div>
       <div class="tab" data-tab="proposals">Proposals</div>
@@ -80,6 +82,11 @@
   </header>
 
   <main>
+    <section id="help" class="hidden">
+      <div id="help-nav"></div>
+      <div id="help-body"></div>
+    </section>
+
     <section id="search">
       <div class="row">
         <input type="text" id="search-q" placeholder="Semantic search…" />
@@ -253,7 +260,7 @@
 
     // Every section the page can show. 'node' is in the list but has no tab:
     // it is reached from a result, and hidden whenever a tab is chosen.
-    const SECTIONS = ['search','recall','browse','capture','node','consolidate','proposals','graph','health','system','logs'];
+    const SECTIONS = ['search','recall','browse','capture','node','consolidate','proposals','graph','health','system','logs','help'];
 
     document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
@@ -268,6 +275,7 @@
       if (t.dataset.tab === 'consolidate') doConsolidate();
       if (t.dataset.tab === 'proposals') doProposals();
       if (t.dataset.tab === 'graph') doGraph();
+      if (t.dataset.tab === 'help') doHelp();
       if (t.dataset.tab === 'system') doSystem();
       if (t.dataset.tab === 'logs') doLogs();
     });
@@ -551,5 +559,6 @@
   <script src="/browse.js"></script>
   <script src="/capture.js"></script>
   <script src="/consolidation.js"></script>
+  <script src="/help.js"></script>
 </body>
 </html>

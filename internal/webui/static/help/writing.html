@@ -1,0 +1,54 @@
+<h2>Putting things in</h2>
+
+<p>Three ways in, for three different situations.</p>
+
+<h4>remember — name a thing</h4>
+
+<p>Saves an entity: a canonical name, a type (<code>service</code>,
+<code>decision</code>, <code>person</code>, <code>finding</code>, …), and a
+one-line summary of what it is. Saving the same name twice updates the entity
+instead of making a second one.</p>
+
+<p>It never merges on its own. If something close already exists, you get the
+candidates back as a question, and the decision stays yours.</p>
+
+<h4>link — join two things, with a reason</h4>
+
+<p>Saves a relationship: <code>from</code>, <code>type</code>, <code>to</code>,
+and <code>why</code>. If either end does not exist yet, it is created, so you
+can write a fact without first writing its two halves.</p>
+
+<p><b>The reason is the point.</b> The Capture tab will not save a link with an
+empty <code>why</code>. Write what makes the relationship true, not what it
+restates:</p>
+
+<table>
+  <tr><td>no</td><td><em>"depends on it"</em> — says nothing the relationship did not already say</td></tr>
+  <tr><td>yes</td><td><em>"the importer reads the rate cache at boot and exits if it is empty"</em></td></tr>
+</table>
+
+<p>Where you know it, add the source — a URL, a document, a pull request — and
+the author. A claim with an address can be rechecked; one without has to be
+believed.</p>
+
+<h4>capture — both at once</h4>
+
+<p>The everyday shortcut: two entities and the reason they are connected, in a
+single call. It creates both and links them. Reach for the separate verbs only
+when you need finer control.</p>
+
+<h4>Documents</h4>
+
+<p>Whole pages go in by a different door: <code>add_document</code> for text
+you already have, or an import from Notion, Slack, GitHub, GitLab, Jira,
+Confluence, Google Drive, Gmail, Linear, or a folder of Markdown files. These
+fill the passage layer, which is searched by meaning; they do not by themselves
+create entities.</p>
+
+<h4>What is worth writing down</h4>
+
+<p>A good entry survives the conversation it came from. Decisions and the
+reasoning behind them, constraints somebody discovered the hard way, how a
+system actually behaves as opposed to how it is documented, who owns what.
+Not: small talk, restated documentation, or anything the source will tell you
+faster.</p>

@@ -13,6 +13,7 @@ small on purpose: read the one you need, not the tree.
 |---|---|
 | Add or change a **connector** (Notion, Slack, GitHub, …) | [spec/plugins-and-ingestion.md](spec/plugins-and-ingestion.md) · `internal/plugins/<name>/` · `internal/connectors` |
 | Add or change an **MCP tool** | [spec/architecture.md](spec/architecture.md) · `internal/mcpserver` (registration in `mcpserver.go`, handlers in `tools_*.go`) · the core file that owns the operation (below) |
+| Change the **in-app help** (or any behaviour a user sees) | `internal/webui/static/help/` · [spec/architecture.md](spec/architecture.md) |
 | Add or change a **REST endpoint** | `internal/server` · `cmd/http` |
 | Add or change a **CLI command** | `cmd/cli` |
 | Change **retrieval** (search, recall, ranking) | [spec/data-and-operations.md](spec/data-and-operations.md) · `internal/core/{search,recall}.go` |
