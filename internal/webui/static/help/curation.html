@@ -11,10 +11,10 @@ not a list of fixes.</p>
   <tr><td>duplicates</td><td>Entities that look like the same thing written twice</td></tr>
   <tr><td>conflicts</td><td>Two relationships that cannot both be true — one owner, two answers</td></tr>
   <tr><td>faded claims</td><td>Relationships whose freshness has decayed past half</td></tr>
-  <tr><td>flagged edges</td><td>Relationships whose source document changed under them</td></tr>
+  <tr><td>flagged</td><td>Relationships whose source document changed under them</td></tr>
   <tr><td>orphans</td><td>Entities with nothing attached, which no question will ever reach</td></tr>
   <tr><td>split candidates</td><td>Entities repeating one kind of relationship so often they may be two things</td></tr>
-  <tr><td>rollups</td><td>Hubs busy enough to deserve a written "current state of X"</td></tr>
+  <tr><td>rollups</td><td>Entities busy enough to deserve a written "current state of X"</td></tr>
 </table>
 
 <h4>Why it only proposes</h4>
@@ -43,11 +43,13 @@ that should be shared. Usually the giveaway is that one side is a real entity
 and the other is a bare stub: no type, no summary, one relationship, left by a
 write that named the wrong project.</p>
 
-<p>Answering a pair (<code>review_pair</code>) takes one of four outcomes — they are one entity
-(<b>merge</b>), they are near but unrelated (<b>dismiss</b>), they disagree
-(<b>contradicts</b>), or there is a real relationship and you name it
-(<b>link</b>). Every outcome needs a reason, and the answered pair stops coming
-back.</p>
+<p>Answering a pair (<code>review_pair</code>) takes one of four outcomes —
+they are one entity (<b>merge</b>), they are near but unrelated
+(<b>dismiss</b>), they disagree (<b>contradicts</b>), or there is a real
+relationship and you name it (<b>link</b>). Two entities that share a name take
+only the first two: if they are not the same thing, saying how they relate is
+somebody else's job. Every outcome needs a reason, and the answered pair stops
+coming back.</p>
 
 <h4>Extraction proposals</h4>
 

@@ -36,8 +36,8 @@ project's copy of something shared.</p>
 <h4>disambiguate — tag this one</h4>
 
 <p>You notice that <em>Config</em> has been meaning both the production and the
-staging one. Tell it this entity differs by <code>env=prod</code>, and it is
-re-scoped on the spot, keeping all its facts. The next save of the other
+staging one. Tell it this entity differs by <code>env=prod</code>, and the tag
+is added on the spot, keeping all its facts. The next save of the other
 variant then lands as a separate entity instead of piling onto this one.</p>
 
 <p>It refuses if the resulting identity is already taken — that case is a
@@ -45,15 +45,16 @@ merge.</p>
 
 <h4>split — separate them properly</h4>
 
-<p>The heavier sibling. Where disambiguate moves a whole entity to one value,
-split breaks a tangled entity into scoped children and routes each relationship
-to the child it belongs to. Use it when the facts on the entity genuinely
-belong to two different things and both need to keep theirs.</p>
+<p>The heavier sibling. Where disambiguate moves one whole entity under one
+tag, split breaks a tangled entity into one child per value and sends each
+relationship to the child it belongs to. Use it when the facts on the entity
+genuinely belong to two different things and both need to keep theirs.</p>
 
 <h4>dismiss_split — it is one entity</h4>
 
 <p>The librarian lists an entity as possibly conflated when it repeats the same
-kind of relationship many times. Often that is just a busy hub doing its job.
+kind of relationship many times. Often that is just a busy entity doing its
+job.
 Dismissing it, with a reason, records the answer: the entity stops being listed
 for the kinds it repeats today, and comes back only if a kind it has never
 repeated starts to.</p>

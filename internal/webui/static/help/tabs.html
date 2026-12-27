@@ -1,8 +1,8 @@
 <h2>The tabs here</h2>
 
-<p>Four of these are for reading the memory, one writes to it, and the rest are
-for whoever runs the deployment. If you came to look something up, the first
-group is all you need.</p>
+<p>Four of these read the memory, one writes to it, this one explains it, and
+the rest are for whoever runs the deployment. If you came to look something up,
+the first group is all you need.</p>
 
 <h4>For reading</h4>
 
@@ -19,7 +19,7 @@ by name, project or type. Filtering by a project shows that project plus
 global.</p>
 
 <p><b>Graph</b> — a bounded picture of entities and the relationships between
-them. Good for seeing shape and islands; hover an edge for its reason, click a
+them. Good for seeing shape and islands; hover a line for its reason, click a
 dot to open the entity.</p>
 
 <p>Clicking any entity name anywhere opens its <b>page</b>: the full record,
@@ -30,14 +30,17 @@ in the URL so it can be linked and reloaded.</p>
 
 <p><b>Capture</b> — add an entity, or link two of them with a reason, from the
 browser. It needs the deployment to allow writes and a token in the field at
-the top of the page; without either, the buttons are disabled and say so. A
-link with an empty reason is refused here.</p>
+the top of the page; without either, the forms are hidden and a line says
+which of the two is missing. A relationship with an empty reason is refused
+here.</p>
 
 <h4>For whoever runs it</h4>
 
-<p><b>Consolidate</b> — the librarian's queue: duplicates, conflicts, faded
-claims, orphans, split candidates, rollups, and the pairs waiting for an
-answer. This is where proposals get approved or dismissed.</p>
+<p><b>Consolidate</b> — the librarian's queue, a page at a time: flagged
+relationships, merge candidates, duplicates across projects, conflicts, split
+candidates, faded relationships, orphans and rollup candidates. Merges and
+conflict retirements can be applied here; splitting is a command-line job, and
+duplicates across projects are shown for review only.</p>
 
 <p><b>Proposals</b> — entities and relationships a local model pulled out of
 imported documents, invisible to search until approved. Empty unless that

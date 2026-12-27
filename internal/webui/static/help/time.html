@@ -8,13 +8,13 @@ front of a human.</p>
 
 <h4>Half-life</h4>
 
-<p>Freshness halves over a span that depends on what kind of claim it is.
-A decision is not an observation:</p>
+<p>Freshness halves over a span that depends on the kind of relationship, not
+on how old the row is. A decision is not an observation:</p>
 
 <table>
-  <tr><td>decisions</td><td>2 years — a decision stands until something replaces it, and a replacement gets recorded, not aged into</td></tr>
-  <tr><td>structure</td><td>1 year — what belongs to what, and who owns it, changes slowly and usually gets written down</td></tr>
-  <tr><td>observations</td><td>180 days — how a system behaves today, and the default for any kind not yet classified</td></tr>
+  <tr><td>decisions</td><td>2 years — <code>chose</code>, <code>rejected</code>, <code>caused_by</code>, <code>contradicts</code>: a decision stands until something replaces it, and a replacement gets recorded, not aged into</td></tr>
+  <tr><td>structure</td><td>1 year — <code>owns</code>, <code>part_of</code>, <code>instance_of</code>: what belongs to what changes slowly, and usually gets written down</td></tr>
+  <tr><td>observations</td><td>180 days — <code>depends_on</code>, <code>writes_to</code> and everything not yet classified: how a system behaves today</td></tr>
 </table>
 
 <p>Below half freshness a relationship joins the review queue, least fresh
@@ -22,12 +22,19 @@ first. That is a prompt to look, not a verdict: nothing is retired by a clock.</
 
 <h4>Confirmation</h4>
 
-<p>Restating a fact is evidence that it still holds. Each confirmation does two
-things: the clock restarts from that moment rather than from the row's birth,
-and the half-life itself stretches — by a factor of
-<code>1 + log2(1 + confirmations)</code>.</p>
+<p>Restating a fact is evidence that it still holds, so a restatement <em>is</em>
+the confirmation: saving an entity that already exists confirms it, and writing
+a relationship that already exists confirms that. Replaying an old assertion
+with its original date does not — that is history arriving late, not somebody
+checking. Writing a relationship does not confirm the two entities it joins
+either. And you can say "still true" outright, which is the strongest
+restatement there is.</p>
 
-<p>So a once-stated observation fades in six months; confirmed once it takes
+<p>Each confirmation does two things: the clock restarts from that moment
+rather than from the row's birth, and the half-life itself stretches — by a
+factor of <code>1 + log2(1 + confirmations)</code>.</p>
+
+<p>So a once-stated observation fades in 6 months; confirmed once it takes
 twice as long, confirmed three times, three times as long. A fact that keeps
 being useful outlives one written down once and never touched. You can also
 confirm a relationship explicitly, which is the honest answer when you have

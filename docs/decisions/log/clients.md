@@ -17,11 +17,13 @@ as text stays editable by whoever notices it is wrong — not as a string inside
 topic keeps each under the line cap as the system grows.
 
 Keeping it current is the part that will decay first, so it is not left to discipline. Three tests hold
-it: `internal/webui` serves every page `help.js` offers, `internal/core` pins the numbers the help
-quotes to the constants they come from (the recall budget, the half-lives, the confirmation stretch,
-the review threshold), and `internal/mcpserver` checks that every verb the help teaches is a registered
-tool and is still explained on the page that claims it. Change the budget and the help test fails in
-the same PR, which is the point.
+it: `internal/webui` serves every page `help.js` offers, `internal/core` builds its expected sentences
+out of the constants the help quotes (the recall budget, the per-entity fetch limit, the three
+half-lives, the review threshold), and `internal/mcpserver` checks that every verb the help teaches is
+a registered tool and is still explained on the page that claims it. The expectations are built from
+the constants rather than written beside them, since a literal keeps passing after the constant moves.
+Each guard was checked by breaking what it guards. Change the budget and the help test fails in the
+same PR, which is the point.
 
 Styles are scoped under `#help` in their own stylesheet: the page's global rules right-align the last
 cell of every table and uppercase every `h3`, which is right for a metrics table and wrong for prose.

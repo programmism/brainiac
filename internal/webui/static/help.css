@@ -1,6 +1,6 @@
 /* Styles for the Help section only (#501). Scoped under #help so the page's
    global rules for h3, td and .help do not reach the prose. */
-#help { max-width: 70ch; }
+#help-body { max-width: 70ch; }
 #help-nav { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 18px; }
 #help .help-link { padding: 4px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 13px; }
 #help .help-link:hover { color: var(--fg); }
