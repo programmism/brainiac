@@ -2,6 +2,28 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — The pin belongs on the paths that know the answer
+
+Two defects in the pin shipped hours earlier, found by review of the deploy it shipped on.
+
+The rollback pins restored nothing and could make things worse. The success pin runs only after the
+health gate, so on either failure path `.env` had not been written and still named what was running;
+writing there changed a correct file. What it wrote was `${current:-latest}`, and `current` is
+`git describe --exact-match`, empty whenever the checkout is not exactly on a tag — so a rollback
+could write the literal `latest` over the operator's last-good pin. Under `set -e` a failing pin there
+would also exit before `docker compose up -d` and cancel the rollback itself. Both are gone: leaving
+`.env` alone is the correct rollback.
+
+The "already up to date" path exited without pinning, so a drifted `.env` could not be repaired. The
+deploy that shipped the pin showed the cost: the updater checks out the new tag partway through its
+own run, so an update that changes the wrapper executes the old wrapper, and every stand crossing that
+release keeps a stale pin. It now pins there too — both the checkout and the running image are on the
+latest tag at that point, so the value is right by construction, and "run update once more" repairs a
+drifted file however it drifted.
+
+The line-cap check only looked at `*.go`, `*.md`, `*.html` and `*.sh`, so the extensionless wrapper
+could pass the cap unnoticed. It is named explicitly now. (#519)
+
 ### 2026-12-28 — The version pin is written down, not just exported
 
 `brainiac update` exported `BRAINIAC_VERSION` into its own shell and started the stack with it, and
@@ -10,8 +32,8 @@ read the old pin back out of the file and silently put the stand on the previous
 checkout, now on the new tag, said everything was fine. It happened more than once in real use, and
 the same root cause once left a working tree several tags behind the image it was running.
 
-The updater now writes the file, on success and on both rollback paths, so `.env` always names what is
-actually running. The write is its own script, `scripts/pin-version.sh`, for three reasons: the wrapper
+The updater now writes the file once the new image is healthy, so `.env` names what is actually
+running. The write is its own script, `scripts/pin-version.sh`, for three reasons: the wrapper
 was at the line cap, the rollback recipe in the operations guide needs the same operation by hand, and
 a thing with its own entry point can be tested on its own.
 

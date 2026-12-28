@@ -162,7 +162,7 @@ services:
       - -c
       - >
         while true; do
-          if [ -z "$$(find /backups -name 'brainiac-*.sql.gz' -size +200c -mmin -$$BACKUP_MAX_AGE_MIN)" ]; then
+          if [ -z "$$(find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$BACKUP_MAX_AGE_MIN)" ]; then
             ts=$$(date -u +%Y%m%dT%H%M%SZ);
             tmp="/backups/.brainiac-$$ts.part";
             if pg_dump -h db -U ${POSTGRES_USER:-brainiac} -d ${POSTGRES_DB:-brainiac} --clean --if-exists -Z 6 > "$$tmp" && gzip -t "$$tmp"; then
@@ -180,7 +180,7 @@ services:
       # Healthy once a non-empty dump younger than the age cap exists. The size
       # floor matters: a failed dump used to leave a 20-byte file that passed; an
       # empty-schema dump is ~390 bytes, so the floor sits well below it.
-      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'brainiac-*.sql.gz' -size +200c -mmin -$$((BACKUP_MAX_AGE_MIN + 120)))\""]
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$((BACKUP_MAX_AGE_MIN + 120)))\""]
       interval: 60s
       timeout: 5s
       retries: 3

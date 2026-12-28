@@ -88,6 +88,7 @@ Observability · Retrieval & embeddings · Security & isolation · Storage & sca
 
 ## Storage & scale
 
+- `2026-12-28` [A restore is rehearsed in a project of its own, and retention counts dumps](storage.md#2026-12-28--a-restore-is-rehearsed-in-a-project-of-its-own-and-retention-counts-dumps)
 - `2026-12-25` [The backup sidecar keeps wall-clock time, not VM time](storage.md#2026-12-25--the-backup-sidecar-keeps-wall-clock-time-not-vm-time-497)
 - `2026-12-16` [A restatement is a confirmation, and it has a writer](storage.md#2026-12-16--a-restatement-is-a-confirmation-and-it-has-a-writer)
 - `2026-12-16` [`asserted_at` on an edge, with its writer](storage.md#2026-12-16--asserted_at-on-an-edge-with-its-writer)
@@ -104,6 +105,6 @@ Observability · Retrieval & embeddings · Security & isolation · Storage & sca
 - `2026-07-15` [Migration numbering convention: next number = highest existing prefix + 1; never](storage.md#2026-07-15--migration-numbering-convention-next-number--highest-existing-prefix--1-never)
 - `2026-07-01` [Edge uniqueness (#71): migration 0003 adds a partial unique index on current edges](storage.md#2026-07-01--edge-uniqueness-71-migration-0003-adds-a-partial-unique-index-on-current-edges)
 - `2026-07-01` [Storage optimizations (#30): `Core.Reembed` rebuilds every chunk's vector from stored](storage.md#2026-07-01--storage-optimizations-30-corereembed-rebuilds-every-chunks-vector-from-stored)
-- `2026-07-01` [Backups (#28): `scripts/backup.sh` (gzipped `pg_dump --clean` through the `db`](storage.md#2026-07-01--backups-28-scriptsbackupsh-gzipped-pg_dump---clean-through-the-db)
-- `2026-07-01` [Core schema (`chunks`/`nodes`/`edges`, halfvec(768), HNSW on hot chunks) + a tiny](storage.md#2026-07-01--core-schema-chunksnodesedges-halfvec768-hnsw-on-hot-chunks--a-tiny)
-- `2026-07-01` [Data-access layer (#9, PR mislabeled as #8): domain types in `internal/model` (Chunk/Node/Ed…](storage.md#2026-07-01--data-access-layer-9-pr-mislabeled-as-8-domain-types-in-internalmodel-chunknodeedge-repository)
+- `2026-07-01` [Backups (#28): `scripts/backup.sh` (gzipped `pg_dump --clean` through the `db`](storage-2.md#2026-07-01--backups-28-scriptsbackupsh-gzipped-pg_dump---clean-through-the-db)
+- `2026-07-01` [Core schema (`chunks`/`nodes`/`edges`, halfvec(768), HNSW on hot chunks) + a tiny](storage-2.md#2026-07-01--core-schema-chunksnodesedges-halfvec768-hnsw-on-hot-chunks--a-tiny)
+- `2026-07-01` [Data-access layer (#9, PR mislabeled as #8): domain types in `internal/model` (Chunk/Node/Ed…](storage-2.md#2026-07-01--data-access-layer-9-pr-mislabeled-as-8-domain-types-in-internalmodel-chunknodeedge-repository)

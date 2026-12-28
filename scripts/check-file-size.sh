@@ -23,7 +23,7 @@ while IFS= read -r f; do
 		echo "::error file=$f::$n lines > $CAP — split it by feature, or add it to $ALLOW_FILE with a reason"
 		fail=1
 	fi
-done < <(git ls-files '*.go' '*.md' '*.html' '*.sh' | grep -v '^vendor/')
+done < <(git ls-files '*.go' '*.md' '*.html' '*.sh' 'brainiac' | grep -v '^vendor/')
 
 # Ratchet: an allow-listed file that now fits must leave the list.
 if [ -f "$ALLOW_FILE" ]; then

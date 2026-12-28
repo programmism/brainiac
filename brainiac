@@ -82,6 +82,10 @@ case "${1:-}" in
 		# would wrongly skip the pull. So also compare the app's reported version.
 		running="$(docker compose exec -T app /brainiac version 2>/dev/null | awk '{print $NF}' || true)"
 		if [ "$current" = "$latest" ] && [ "${running#v}" = "${latest#v}" ]; then
+			# Pin here too, so running update again repairs a drifted .env — it
+			# drifts whenever an update changes this wrapper, the tag being
+			# checked out partway through the run. Right by construction here.
+			sh scripts/pin-version.sh "$latest"
 			echo "update: already up to date ($latest)."
 			exit 0
 		fi
@@ -92,7 +96,8 @@ case "${1:-}" in
 			echo "update: pull/start failed — rolling back to ${current:-$before}…" >&2
 			git checkout --quiet "$before"
 			export BRAINIAC_VERSION="${current:-latest}"
-			sh scripts/pin-version.sh "${current:-latest}"
+			# .env left alone: the success pin runs only after the health gate,
+			# so here it still names what was running.
 			docker compose up -d || true
 			exit 1
 		fi
@@ -123,7 +128,7 @@ case "${1:-}" in
 			echo "update: $latest did not become healthy in time — rolling back to ${current:-$before}…" >&2
 			git checkout --quiet "$before"
 			export BRAINIAC_VERSION="${current:-latest}"
-			sh scripts/pin-version.sh "${current:-latest}"
+			# .env left alone here too — see above.
 			docker compose up -d || true
 			echo "update: rolled back. Check 'brainiac logs app'." >&2
 			exit 1
