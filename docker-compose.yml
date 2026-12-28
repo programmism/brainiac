@@ -151,12 +151,22 @@ services:
       # How often that age is checked. Kept well inside the two hours of slack
       # the healthcheck allows past the cap, so a late catch-up never flaps it.
       BACKUP_POLL_SEC: ${BACKUP_POLL_SEC:-3600}
+      # How many dumps to keep, and the size below which a file is not a dump.
+      # Both are read by the pruning below and by the healthcheck, so the floor
+      # is one knob rather than a number repeated in three places (#523).
+      BACKUP_RETENTION: ${BACKUP_RETENTION:-14}
+      BACKUP_MIN_BYTES: ${BACKUP_MIN_BYTES:-200}
     volumes:
       - ./backups:/backups
     # Wall-clock cadence, not sleep-driven: Docker Desktop's VM stops counting
     # while the host sleeps, so a `sleep 86400` here stretched to 4-5 real days
     # on a laptop. Poll hourly and dump only when the newest good dump has aged
     # out, so a wake-up catches up within the hour (#497).
+    #
+    # Retention counts dumps, not files, and orders by the timestamp in the name
+    # rather than by mtime, which a copy or a restore drill rewrites. A file
+    # below the floor is neither counted nor pruned: it cannot hold a slot, and
+    # removing something that never was a backup is the operator's call (#523).
     entrypoint:
       - /bin/sh
       - -c
@@ -168,7 +178,7 @@ services:
             if pg_dump -h db -U ${POSTGRES_USER:-brainiac} -d ${POSTGRES_DB:-brainiac} --clean --if-exists -Z 6 > "$$tmp" && gzip -t "$$tmp"; then
               mv "$$tmp" "/backups/brainiac-$$ts.sql.gz";
               echo "backup: wrote brainiac-$$ts.sql.gz";
-              ls -1t /backups/brainiac-*.sql.gz | tail -n +15 | xargs -r rm -f;
+              find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES}c | sort -r | tail -n +$$((BACKUP_RETENTION + 1)) | xargs -r rm -f;
             else
               rm -f "$$tmp";
               echo "backup: dump failed, previous backups kept — retrying on the next poll";

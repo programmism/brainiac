@@ -45,6 +45,13 @@ file below the floor is left out of the pruning as well: retention manages backu
 something that never was one is a separate, deliberate decision. Ordering moved from mtime to the
 timestamp in the name, which a copy or a drill cannot rewrite.
 
+That first went into `scripts/backup.sh` alone, while on a running stand the dumps come from the
+`backup` sidecar, whose loop is inline in `docker-compose.yml` and still pruned by file count with the
+keep number as a literal: the fix had landed everywhere but the path that runs. `BACKUP_MIN_BYTES` was
+in its `find` expressions, not its `environment`, so "one knob" was not yet true either. Both fixed and
+checked in the sidecar's own image: with sixteen dumps and two stubs, the two oldest dumps go and both
+stubs stay — the fix cannot quietly perform the deletion still owed to its owner (#523).
+
 What is still missing is a copy off the host: every dump lives on the disk it protects. That needs a
 destination and credentials, which is an owner's call, not a code change. (#516, #517)
 
