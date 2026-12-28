@@ -19,10 +19,13 @@ So the eval has its own override and its own project name. Both are required, ev
 ## The run
 
 ```bash
-export COMPOSE="docker compose -p brainiac-eval -f docker-compose.yml -f docker-compose.eval.yml --env-file .env.example"
+# A function, not a variable: zsh and fish do not word-split an expanded
+# variable, so `$COMPOSE up -d db ollama` would try to run one long command name.
+evalc() { docker compose -p brainiac-eval -f docker-compose.yml -f docker-compose.eval.yml \
+          --env-file .env.example "$@"; }
 
-$COMPOSE up -d db ollama
-$COMPOSE up ollama-pull            # one-shot; pulls the embedder into this project's volume (~2 min)
+evalc up -d db ollama
+evalc up ollama-pull               # one-shot; pulls the embedder into this project's volume (~2 min)
 
 go build -o /tmp/kb ./cmd/cli
 export DATABASE_URL='postgres://brainiac:brainiac@localhost:55433/brainiac?sslmode=disable'
@@ -48,8 +51,10 @@ empty bundles: 0/53
 reading today**, not a regression: the memory does not yet answer "I don't know", which is why every
 negative prints a `[MISS] expected empty` line. Watch the number for movement, not for being zero.
 
-The distance tables below the counts are the evidence for that: the positive and negative bands
-overlap on every path, so no threshold separates them. Do not tune one from these numbers alone.
+The distance tables below the counts say which negatives are hard. Off-topic and absent-identifier
+questions separate cleanly from the positives on the chunk path (AUC 1.000, a positive gap); the
+near-domain ones — right subject, no answer in the corpus — overlap on every path. That overlap is
+the open problem, so do not read a clean AUC on the easy negatives as a threshold worth setting.
 
 ## Comparing two rules
 
@@ -73,5 +78,6 @@ docker compose -p brainiac-eval -f docker-compose.yml -f docker-compose.eval.yml
 docker volume rm $(docker volume ls -q --filter name=brainiac-eval_) 2>/dev/null
 ```
 
-Dropping the volumes means the next run pulls the embedder again. Keeping them is fine — the run
-starts with `migrate`, and `import` is idempotent on `source_uri`.
+Dropping the volumes means the next run pulls the embedder again. Keep them to skip that, and then
+skip the seeding too: the corpus and the graph are already in that database, `migrate` is a no-op,
+and re-running `seed-graph.sh` would add a second copy of every relationship. Go straight to `eval`.
