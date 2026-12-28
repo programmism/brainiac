@@ -4,11 +4,32 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/programmism/brainiac/internal/model"
 	"github.com/programmism/brainiac/internal/store"
 )
+
+// validateLinkInput refuses what a caller got wrong, before anything is
+// written. It is a function rather than two lines inside Link because Capture
+// creates the endpoints first and must refuse before it does: otherwise a
+// rejected capture leaves two nodes behind and says it failed.
+//
+// The reason is the point of the memory, not a nicety: an edge without it
+// records that two things are related and loses why anybody said so (§4.3).
+// The check lives in the core so every way in meets it — the HTTP route
+// enforced it alone, while the MCP tools and the CLI wrote reasonless edges
+// without complaint (#521). Whitespace is not a reason.
+func validateLinkInput(in LinkInput) error {
+	if in.From == "" || in.To == "" || in.Type == "" {
+		return invalidInput{"link requires from, to, and type"}
+	}
+	if strings.TrimSpace(in.Why) == "" {
+		return invalidInput{"link requires a why: a relationship without its reason is not worth storing"}
+	}
+	return nil
+}
 
 // LinkInput describes an edge to create between two nodes named by canonical
 // name. Missing endpoints are created. Why + provenance + author are the value
@@ -49,8 +70,8 @@ func (e ErrReservedRelation) Error() string {
 // Each new endpoint uses its canonical name as a fallback summary.
 func (c *Core) Link(ctx context.Context, in LinkInput) (*model.Edge, error) {
 	in.Type = normalizeType(in.Type) // canonicalize separator/case variants (#156)
-	if in.From == "" || in.To == "" || in.Type == "" {
-		return nil, fmt.Errorf("link requires from, to, and type")
+	if err := validateLinkInput(in); err != nil {
+		return nil, err
 	}
 	// A verb that an operation already records must not become a plain edge:
 	// the edge alone would miss what the operation also does — retiring the

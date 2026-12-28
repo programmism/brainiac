@@ -21,11 +21,11 @@ func TestNodeQuota(t *testing.T) {
 		t.Fatalf("remember at cap should be quota-exceeded, got %v", err)
 	}
 	// A link that would create a NEW node is rejected too.
-	if _, err := c.Link(ctxAs(a), LinkInput{From: "N1", Type: "writes_to", To: "N4"}); !errors.Is(err, ErrQuotaExceeded) {
+	if _, err := c.Link(ctxAs(a), LinkInput{From: "N1", Type: "writes_to", To: "N4", Why: "the quota, not the reason, is what this checks"}); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("link creating a new node at cap should be quota-exceeded, got %v", err)
 	}
 	// A link between two EXISTING nodes creates nothing, so it still succeeds.
-	if _, err := c.Link(ctxAs(a), LinkInput{From: "N1", Type: "writes_to", To: "N2"}); err != nil {
+	if _, err := c.Link(ctxAs(a), LinkInput{From: "N1", Type: "writes_to", To: "N2", Why: "both endpoints already exist, so no node is created"}); err != nil {
 		t.Fatalf("link between existing nodes at cap should succeed: %v", err)
 	}
 }

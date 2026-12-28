@@ -17,7 +17,6 @@ import (
 const (
 	errNoCanonicalName = stringError("canonical_name is required")
 	errLinkIncomplete  = stringError("link requires from, to and type")
-	errLinkNoWhy       = stringError("link requires a why: a relationship without its reason is not worth storing")
 )
 
 // webuiAuthor is recorded when a caller names nobody. The deployment's token is
@@ -101,10 +100,6 @@ func mountCaptureRoutes(r chi.Router, c *core.Core) {
 			writeError(req.Context(), w, http.StatusBadRequest, errLinkIncomplete)
 			return
 		}
-		if body.Why == "" {
-			writeError(req.Context(), w, http.StatusBadRequest, errLinkNoWhy)
-			return
-		}
 		author := body.Author
 		if author == "" {
 			author = webuiAuthor
@@ -154,6 +149,12 @@ func decodeBody(w http.ResponseWriter, req *http.Request, v any) bool {
 func handleCaptureErr(ctx context.Context, w http.ResponseWriter, err error) {
 	var reserved core.ErrReservedRelation
 	if errors.As(err, &reserved) {
+		writeError(ctx, w, http.StatusBadRequest, err)
+		return
+	}
+	// What the caller sent is the caller's to fix, and the message is written
+	// for them: answering 500 would both mislead and swallow it (#521).
+	if errors.Is(err, core.ErrInvalidInput) {
 		writeError(ctx, w, http.StatusBadRequest, err)
 		return
 	}

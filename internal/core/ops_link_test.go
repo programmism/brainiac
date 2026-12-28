@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/programmism/brainiac/internal/model"
@@ -76,7 +77,7 @@ func TestLinkEndpointSeedsRecall(t *testing.T) {
 	const query = "where is ore processed?"
 	c.embedder = angleEmbedder{angles: map[string]float64{from: 0, query: 0}}
 
-	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to, Why: "x"})
 	if err != nil {
 		t.Fatalf("link: %v", err)
 	}
@@ -114,7 +115,7 @@ func TestLinkEmbeddingFailureLeavesNoEndpoints(t *testing.T) {
 	embedder := &linkTestEmbedder{failOn: to, err: errors.New("test embedding failure")}
 	c.embedder = embedder
 
-	if _, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to}); !errors.Is(err, embedder.err) {
+	if _, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to, Why: "x"}); !errors.Is(err, embedder.err) {
 		t.Fatalf("link error = %v, want embedding error", err)
 	}
 	for _, name := range []string{from, to} {
@@ -125,12 +126,12 @@ func TestLinkEmbeddingFailureLeavesNoEndpoints(t *testing.T) {
 	}
 
 	embedder.failOn = ""
-	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	edge, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to, Why: "x"})
 	if err != nil {
 		t.Fatalf("retry link: %v", err)
 	}
 	embedder.failOn = to
-	repeated, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to})
+	repeated, err := c.Link(ctx, LinkInput{From: from, Type: "feeds", To: to, Why: "x"})
 	if err != nil || repeated.ID != edge.ID {
 		t.Fatalf("relink existing endpoints = %+v, %v; want the same edge without embedding", repeated, err)
 	}
@@ -179,4 +180,51 @@ func hasDup(dups []DuplicateCandidate, name, reason string) bool {
 		}
 	}
 	return false
+}
+
+// The reason is the point of the memory, so the refusal belongs in the core
+// where every way in meets it — not in one adapter, which is where it used to
+// live while the MCP tools and the CLI wrote reasonless edges (#521).
+func TestLinkRefusesAnEdgeWithNoReason(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	for _, why := range []string{"", "   ", "\t\n"} {
+		_, err := c.Link(ctx, LinkInput{From: "A", Type: "writes_to", To: "B", Why: why})
+		if err == nil {
+			t.Fatalf("link with why %q was accepted", why)
+		}
+		if !errors.Is(err, ErrInvalidInput) {
+			t.Errorf("why %q: error is %v; an adapter needs ErrInvalidInput to answer 400 rather than 500", why, err)
+		}
+		if !strings.Contains(err.Error(), "why") {
+			t.Errorf("why %q: the refusal does not say what is missing: %v", why, err)
+		}
+	}
+
+	// And nothing was written on the way to refusing: no endpoint, no edge.
+	var nodes, edges int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM nodes), (SELECT count(*) FROM edges)`).Scan(&nodes, &edges); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if nodes != 0 || edges != 0 {
+		t.Errorf("a refused link left %d node(s) and %d edge(s) behind", nodes, edges)
+	}
+
+	// Capture refuses on the same check, and refuses BEFORE it creates the
+	// endpoints — otherwise a rejected capture leaves two nodes behind and
+	// reports failure.
+	if _, err := c.Capture(ctx, CaptureInput{
+		LinkInput:   LinkInput{From: "A", Type: "writes_to", To: "B"},
+		FromSummary: "a summary", ToSummary: "another",
+	}); !errors.Is(err, ErrInvalidInput) {
+		t.Errorf("capture with no reason: %v; want ErrInvalidInput", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM nodes`).Scan(&nodes); err != nil {
+		t.Fatalf("count: %v", err)
+	}
+	if nodes != 0 {
+		t.Errorf("a refused capture left %d endpoint node(s) behind", nodes)
+	}
 }

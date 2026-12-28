@@ -3,6 +3,26 @@
 Part of the [decision log](INDEX-2.md). Newest first. See [earlier entries](storage-2.md).
 Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — The reason is required by the core, not by one door
+
+Every edge carries why + provenance + author; that triple is what makes this a memory of decisions
+rather than a fact dump. The rule was enforced in exactly one place — the WebUI's HTTP route — while
+the MCP `link` and `capture` tools and `kb link` went straight to `core.Link` and wrote reasonless
+edges without complaint. An adapter deciding what a valid edge is also contradicts the core rule.
+
+`core.Link` refuses it now, whitespace included. `Capture` refuses on the same check but *before* it
+creates the endpoints — it creates them first, so validating only inside `Link` left a rejected
+capture with two nodes behind it. That is why the check is a function and not two lines.
+
+A plain error from the core falls through to a 500 whose message is replaced, so the refusal would
+have turned a helpful 400 into "Internal Server Error". It carries `ErrInvalidInput`, which the server
+answers as a bad request — the shape `ErrReservedRelation` already had, and `link requires from, to,
+and type` now gets it too.
+
+Operations that write edges directly — supersede, import, extract — do not go through `Link` and are
+unaffected, as the spec promised. Five tests passed no reason while testing something else; each got
+one, rather than the rule getting an exception. (#521)
+
 ### 2026-12-28 — A restore is rehearsed in a project of its own, and retention counts dumps
 
 CI exercises the backup round trip on synthetic data every run, which proves the mechanism and says
@@ -221,17 +241,3 @@ crash-looped on boot when main's `0006_node_summary.sql` tried to re-add the col
 (record `0006_node_summary` as applied, drop the stale `0007` row). **Rule going forward:** before
 adding a migration, `ls internal/store/migrations/` and pick one past the highest numeric prefix — never
 reuse a number, even across parallel branches (rebase/renumber before merge if two branches both grab N).
-
-### 2026-07-01 — Edge uniqueness (#71): migration 0003 adds a partial unique index on current edges
-
-`(from_id,to_id,type) WHERE status='current'` (dedups any pre-existing first). `InsertEdge` is now an
-**upsert** — a repeated `link` refreshes the rationale/provenance instead of creating a duplicate.
-`RepointEdges` (merge) is conflict-safe: colliding edges are marked historical rather than duplicated.
-DB-gated test: re-linking returns the same edge id and refreshes `why`. (#71)
-
-### 2026-07-01 — Storage optimizations (#30): `Core.Reembed` rebuilds every chunk's vector from stored
-
-raw text (the embedding-model-upgrade path, no source re-read — §13.5), exposed as `kb reembed`.
-`Core.SetChunkTier` moves chunks hot↔cold (cold excluded from default search — §13.4). Quantization
-progression (halfvec→int8→binary) is documented in [ADR 0003](../0003-cold-tier-at-scale.md);
-schema is already `halfvec`. DB-gated tests (reembed lowers distance; cold hidden from search). (#30)
