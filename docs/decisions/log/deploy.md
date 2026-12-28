@@ -2,6 +2,30 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — The version pin is written down, not just exported
+
+`brainiac update` exported `BRAINIAC_VERSION` into its own shell and started the stack with it, and
+never touched `.env`. The export died with the process, so the next ordinary `docker compose up -d`
+read the old pin back out of the file and silently put the stand on the previous image — while the
+checkout, now on the new tag, said everything was fine. It happened more than once in real use, and
+the same root cause once left a working tree several tags behind the image it was running.
+
+The updater now writes the file, on success and on both rollback paths, so `.env` always names what is
+actually running. The write is its own script, `scripts/pin-version.sh`, for three reasons: the wrapper
+was at the line cap, the rollback recipe in the operations guide needs the same operation by hand, and
+a thing with its own entry point can be tested on its own.
+
+It writes a temp file and moves it into place. `sed -i` is not portable — BSD sed wants an argument
+after `-i` and GNU sed refuses one — and a move is atomic besides. An `.env` with no pin gets one
+appended, which is the fresh-install case; a missing `.env` is left alone rather than created, because
+the stand's `.env` is the operator's and inventing one would hide its absence. Checked in a copy of a
+directory: replaced in place with the comment above it kept, appended when absent, missing file
+untouched, and an empty version refused without leaving a temp file behind.
+
+Note for the update that ships this: the updater checks out the new tag partway through its own run,
+so `brainiac` changes on disk under the shell executing it. That hazard predates this change and is
+unrelated to the pin, but a release that alters the wrapper is when it would show. (#515)
+
 ### 2026-07-21 — `brainiac update` checks the running image version, not just the git tag
 
 The
