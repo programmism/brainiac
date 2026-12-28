@@ -10,6 +10,9 @@ set -euo pipefail
 
 DEST="${1:-backups}"
 RETENTION="${BACKUP_RETENTION:-14}"
+# The same floor the sidecar and its healthcheck use: below it a file is not a
+# dump, whatever its name says.
+MIN_BYTES="${BACKUP_MIN_BYTES:-200}"
 PG_USER="${POSTGRES_USER:-brainiac}"
 PG_DB="${POSTGRES_DB:-brainiac}"
 
@@ -32,10 +35,19 @@ mv "$TMP" "$OUT"
 trap - EXIT
 echo "backup: wrote $(du -h "$OUT" | cut -f1)"
 
-# Retention: keep the newest $RETENTION dumps.
-count=$(ls -1 "$DEST"/brainiac-*.sql.gz 2>/dev/null | wc -l)
+# Retention: keep the newest $RETENTION dumps — dumps, not files. Counting
+# files let a truncated one from a failed run hold a slot and crowd out a real
+# backup, so the floor decides what counts (#517). A file below it is also left
+# out of the pruning: retention manages backups, and removing something that
+# never was one is a separate, deliberate decision.
+#
+# Ordered by the timestamp in the name rather than by mtime, which a copy or a
+# restore drill can rewrite.
+usable=$(find "$DEST" -maxdepth 1 -name 'brainiac-*.sql.gz' -size +"${MIN_BYTES}"c 2>/dev/null | sort -r || true)
+count=$(printf '%s' "$usable" | grep -c . || true)
 if [ "$count" -gt "$RETENTION" ]; then
-	ls -1t "$DEST"/brainiac-*.sql.gz | tail -n +"$((RETENTION + 1))" | while read -r old; do
+	printf '%s\n' "$usable" | tail -n +"$((RETENTION + 1))" | while read -r old; do
+		[ -n "$old" ] || continue
 		echo "backup: pruning $old"
 		rm -f "$old"
 	done

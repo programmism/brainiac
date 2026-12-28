@@ -36,8 +36,10 @@ the host is awake — nothing can dump a database on a sleeping machine.
 ./scripts/restore.sh backups/brainiac-<stamp>.sql.gz          # prompts for confirmation
 ./scripts/restore.sh --force backups/brainiac-<stamp>.sql.gz  # unattended (DR scripts)
 ```
-The script pipes the dump into `psql` in the `db` container. After a
-restore the app picks up the data immediately (schema + vectors + graph all came from the one dump).
+The script pipes the dump into `psql` in the `db` container of the default compose project, or of
+`--project NAME`. After a restore the app picks up the data immediately (schema + vectors + graph all
+came from the one dump). A dump nobody has restored is a hope rather than a backup, so rehearse one in
+a project of its own: [docs/restore-drill.md](restore-drill.md).
 
 ## Notes
 - Store backups off-box (e.g. sync `backups/` to object storage) for real disaster recovery.
@@ -118,8 +120,10 @@ may need a look first): re-pin the previous `BRAINIAC_VERSION`, `restore.sh --fo
 `BRAINIAC_VERSION` for the `up -d` it runs, and that export dies with the process: without the file
 being written, the next ordinary `docker compose up -d` reads the old pin back and silently puts the
 stand on the previous image, while the checkout sits on the new tag saying all is well. `update` now
-calls `scripts/pin-version.sh`, on success and on either rollback, so the file always names what is
-actually running. The script is usable on its own — `scripts/pin-version.sh v1.2.3 [env-file]` — which
+calls `scripts/pin-version.sh` once the new image is healthy, and again on the "already up to date"
+path, so running `update` a second time repairs a file that drifted. A rollback deliberately leaves
+`.env` alone: the pin happens only after the health gate, so on that path the file still names what is
+running. The script is usable on its own — `scripts/pin-version.sh v1.2.3 [env-file]` — which
 is what the rollback recipe above means by re-pinning (#515).
 
 ### Expand / contract migration discipline

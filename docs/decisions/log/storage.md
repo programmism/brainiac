@@ -1,6 +1,32 @@
 # Decision log — Storage & scale
 
-Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. See [earlier entries](storage-2.md).
+Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+
+### 2026-12-28 — A restore is rehearsed in a project of its own, and retention counts dumps
+
+CI exercises the backup round trip on synthetic data every run, which proves the mechanism and says
+nothing about whether a particular stand's dumps restore. Nobody had restored a real one, because
+there was no safe way to: `restore.sh` called `docker compose` with no project, so from a stand's
+directory it targeted the default project — the live database, in the stack that also runs the MCP
+server. A drill through it would have overwritten the memory it was meant to protect.
+
+`restore.sh` now takes `--project`, and the drill has a written recipe of its own
+([docs/restore-drill.md](../../restore-drill.md)), on the pattern the eval stand already uses: its own
+project, its own volume, the target confirmed before anything is piped in, and a teardown that names
+the project so it cannot take the live stack with it. The script also reads `.env` before applying its
+defaults — the other way round, a stand that renamed its database user had that setting silently
+ignored.
+
+Separately, retention counted files rather than dumps, so a truncated file from a failed run held a
+slot and crowded out a real backup. It now counts only what clears the same size floor the sidecar and
+its healthcheck use, and that floor became one knob instead of a number written in three places. A
+file below the floor is left out of the pruning as well: retention manages backups, and removing
+something that never was one is a separate, deliberate decision. Ordering moved from mtime to the
+timestamp in the name, which a copy or a drill cannot rewrite.
+
+What is still missing is a copy off the host: every dump lives on the disk it protects. That needs a
+destination and credentials, which is an owner's call, not a code change. (#516, #517)
 
 ### 2026-12-25 — The backup sidecar keeps wall-clock time, not VM time (#497)
 
@@ -209,24 +235,3 @@ raw text (the embedding-model-upgrade path, no source re-read — §13.5), expos
 `Core.SetChunkTier` moves chunks hot↔cold (cold excluded from default search — §13.4). Quantization
 progression (halfvec→int8→binary) is documented in [ADR 0003](../0003-cold-tier-at-scale.md);
 schema is already `halfvec`. DB-gated tests (reembed lowers distance; cold hidden from search). (#30)
-
-### 2026-07-01 — Backups (#28): `scripts/backup.sh` (gzipped `pg_dump --clean` through the `db`
-
-container, retention `BACKUP_RETENTION`=14) + `scripts/restore.sh` (confirmed restore) +
-`docs/operations.md` runbook (daily cron). One DB → one consistent snapshot covers graph + vectors +
-provenance (§16). (#28)
-
-### 2026-07-01 — Core schema (`chunks`/`nodes`/`edges`, halfvec(768), HNSW on hot chunks) + a tiny
-
-embedded forward-only migration runner (`internal/store`) landed; `kb migrate` wired; validated in CI
-against the pgvector service (local `go test` skips without `DATABASE_URL`). Chose a ~60-LOC runner
-over goose — no external migration dep, forward-only matches our stable-schema stance. Added pgx as
-the only DB dependency. (#4)
-
-### 2026-07-01 — Data-access layer (#9, PR mislabeled as #8): domain types in `internal/model` (Chunk/Node/Edge); repository
-
-functions in `internal/store` (InsertChunk, SearchChunks by cosine, InsertNode, GetNodeByCanonicalName,
-InsertEdge, ListEdgesFrom) taking a `DBTX` (pool or tx), plus `WithTx` for atomic writes. Embeddings
-sent as text + `::halfvec` cast (no type registration — avoids the fresh-DB boot chicken-egg). Numerics
-cast to `float8` on read to keep pgx scans simple. DB-gated test (CI) covers insert/search/traverse/
-rollback; added pgvector-go. (#8)

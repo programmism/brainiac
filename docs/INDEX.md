@@ -22,7 +22,7 @@ small on purpose: read the one you need, not the tree.
 | Work on **dedup / conflicts / review queue** | [spec/consolidation.md](spec/consolidation.md) · `internal/core/{consolidate,extract,lifecycle}.go` |
 | Work on **auth, tokens, isolation** | [security.md](security.md) · [decisions/log/security-1.md](decisions/log/security-1.md) · `internal/server` · `internal/core/principal.go` |
 | Work on **deploy, images, env** | [spec/deployment.md](spec/deployment.md) · `docker-compose.yml` · `scripts/` |
-| Debug a **running instance** | [runbook.md](runbook.md) · [operations.md](operations.md) |
+| Debug a **running instance** | [runbook.md](runbook.md) · [operations.md](operations.md), [restore-drill.md](restore-drill.md) |
 | Stand it up for the first time | [getting-started.md](getting-started.md) · [first-run.md](first-run.md) |
 
 ## Packages
