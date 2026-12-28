@@ -70,6 +70,7 @@ below. [Observability · Retrieval & embeddings · Security & isolation · Stora
 
 ## Deployment & release
 
+- `2026-12-28` [The version pin is written down, not just exported](deploy.md#2026-12-28--the-version-pin-is-written-down-not-just-exported)
 - `2026-07-21` [`brainiac update` checks the running image version, not just the git tag](deploy.md#2026-07-21--brainiac-update-checks-the-running-image-version-not-just-the-git-tag)
 - `2026-07-17` [Managed / external Postgres guide + override (#253, deploy P2)](deploy.md#2026-07-17--managed--external-postgres-guide--override-253-deploy-p2)
 - `2026-07-17` [GPU compose override + scaling doc (#252, deploy P1)](deploy.md#2026-07-17--gpu-compose-override--scaling-doc-252-deploy-p1)

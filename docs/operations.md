@@ -114,6 +114,14 @@ doesn't come up healthy it prints a rollback recipe (it does **not** auto-roll-b
 may need a look first): re-pin the previous `BRAINIAC_VERSION`, `restore.sh --force` the pre-migrate dump,
 `up -d`.
 
+**The pin lives in `.env`, so `brainiac update` writes it there.** The updater exports
+`BRAINIAC_VERSION` for the `up -d` it runs, and that export dies with the process: without the file
+being written, the next ordinary `docker compose up -d` reads the old pin back and silently puts the
+stand on the previous image, while the checkout sits on the new tag saying all is well. `update` now
+calls `scripts/pin-version.sh`, on success and on either rollback, so the file always names what is
+actually running. The script is usable on its own — `scripts/pin-version.sh v1.2.3 [env-file]` — which
+is what the rollback recipe above means by re-pinning (#515).
+
 ### Expand / contract migration discipline
 
 Because an old binary may briefly run against the new schema (rolling restart) and a rollback restores the
