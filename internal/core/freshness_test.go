@@ -129,3 +129,88 @@ func TestStaleIsRankedByFreshness(t *testing.T) {
 		t.Errorf("freshness must increase down the list: %.3f then %.3f", stale[0].Freshness, stale[1].Freshness)
 	}
 }
+
+// The queue reads the vocabulary through RelationHalfLives, not HalfLifeOf, so
+// the two must agree or the help page's guard pins a number the SQL never sees
+// (#510).
+func TestTheQueryVocabularyAgreesWithHalfLifeOf(t *testing.T) {
+	spellings, days := RelationHalfLives()
+	if len(spellings) != len(days) {
+		t.Fatalf("RelationHalfLives returned %d spellings and %d days", len(spellings), len(days))
+	}
+	for i, s := range spellings {
+		if want := HalfLifeOf(s).Hours() / 24; days[i] != want {
+			t.Errorf("RelationHalfLives says %q ages in %.0f days; HalfLifeOf says %.0f", s, days[i], want)
+		}
+	}
+	for _, must := range []string{"supersedes", "constrains", "implements"} {
+		found := false
+		for _, s := range spellings {
+			if s == must {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("the query vocabulary omits %q, so its edges would age at the default", must)
+		}
+	}
+}
+
+// And the classification has to reach the queue itself: an edge backdated past
+// the observation threshold stays out if its claim is a decision. Without this
+// the registry could be right and the SQL still blind to it.
+func TestTheNewClassificationReachesTheQueue(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	vague, err := c.Link(ctx, LinkInput{From: "A", Type: "related_to", To: "B", Why: "x"})
+	if err != nil {
+		t.Fatalf("link the undeclared type: %v", err)
+	}
+	rule, err := c.Link(ctx, LinkInput{From: "Budget", Type: "constrains", To: "Scope", Why: "x"})
+	if err != nil {
+		t.Fatalf("link the rule: %v", err)
+	}
+	// A reserved verb's edge can only be written by its operation.
+	old, err := c.Remember(ctx, RememberInput{CanonicalName: "Old plan", Type: "decision", Summary: "s"})
+	if err != nil {
+		t.Fatalf("remember: %v", err)
+	}
+	fresh, err := c.Remember(ctx, RememberInput{CanonicalName: "New plan", Type: "decision", Summary: "s"})
+	if err != nil {
+		t.Fatalf("remember: %v", err)
+	}
+	if err := c.Supersede(ctx, old.Node.ID, fresh.Node.ID, "replaced", ""); err != nil {
+		t.Fatalf("supersede: %v", err)
+	}
+	var supersedesID string
+	if err := pool.QueryRow(ctx,
+		`SELECT id FROM edges WHERE type = 'supersedes' AND status = 'current'`).Scan(&supersedesID); err != nil {
+		t.Fatalf("find the supersedes edge: %v", err)
+	}
+
+	// Well past the 180-day observation threshold, well short of 730.
+	const aged = 300 * 24 * time.Hour
+	for _, id := range []string{vague.ID, rule.ID, supersedesID} {
+		backdateEdge(ctx, t, pool, id, aged)
+	}
+
+	stale, err := c.staleByFreshness(ctx)
+	if err != nil {
+		t.Fatalf("freshness: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, e := range stale {
+		seen[e.ID] = true
+	}
+	if !seen[vague.ID] {
+		t.Error("an undeclared type keeps the observation half-life, so it is up for review at 300 days")
+	}
+	if seen[rule.ID] {
+		t.Error("constrains is a decision now: a rule somebody set is not stale at 300 days")
+	}
+	if seen[supersedesID] {
+		t.Error("a supersedes edge records what happened; it should not be up for review at 300 days")
+	}
+}

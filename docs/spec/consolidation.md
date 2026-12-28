@@ -85,7 +85,7 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    long its claim holds, carrying no inverse, because naming an inverse is a second statement about
    what the type means. A vague type is left undeclared on purpose — nothing has been said about what
    it claims, so the observation default is the honest answer. Declaring a type also declares it
-   many-valued, which keeps a hub that repeats it out of the split candidates (§11.3). The edges a
+   many-valued, which keeps a hub that repeats it out of the split candidates (#480). The edges a
    reserved verb's operation writes get a half-life too (`core.reservedHalfLives`), since the verb
    itself must stay out of the registry.
 
