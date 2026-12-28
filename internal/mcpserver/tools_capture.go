@@ -98,6 +98,7 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 			Scope:          res.Scope,
 			ScopeFallback:  res.ScopeFallback,
 			EdgesTruncated: res.EdgesTruncated,
+			BytesTruncated: res.BytesTruncated,
 		}
 		for _, h := range res.Chunks {
 			out.Chunks = append(out.Chunks, chunkDTO{Text: h.Text, SourceURI: h.SourceURI, Distance: h.Distance, Scope: h.Scope, Trust: untrustedTag(h.Trust)})
@@ -121,6 +122,9 @@ func recallTool(c *core.Core) mcp.ToolHandlerFor[recallIn, recallOut] {
 		summary := fmt.Sprintf("recall: %d chunk(s), %d node(s), %d edge(s)", len(out.Chunks), len(out.Nodes), len(out.Edges))
 		if out.EdgesTruncated {
 			summary += " — the edge budget was spent; see edges_omitted per entity"
+		}
+		if out.BytesTruncated {
+			summary += " — the answer was too large; the lowest-ranked items were dropped"
 		}
 		if len(out.RelatedEntities) > 0 {
 			summary += fmt.Sprintf(", %d unrecorded hint(s)", len(out.RelatedEntities))

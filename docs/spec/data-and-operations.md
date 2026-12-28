@@ -135,6 +135,17 @@ the count is a lower bound; the bundle sets `edges_truncated` when anything was 
 one entity is newest first. Each vector list applies the same configured absolute distance cutoff
 and its own relative gap from its nearest hit. All lists use the same project lens and namespace wall.
 
+**Holding the bundle to a size.** The budgets above count things, and counting bounds nothing while each
+thing may grow: a bundle's measured size climbs while every count stands still. `core.MaxRecallBytes` caps
+the answer in the unit `recall_log` measures — the JSON encoding of the bundle — the only unit in which the
+log can confirm the cap holds. Over it, whole items go from the bottom of the ranking, least load-bearing
+first: hints, relationships, passages, entities. The first passage and the first entity always survive, so
+an answer never comes back empty, and no text is cut mid-item. Relationships come off the tail, which holds
+depth above each entity's reserved one, so the cut cannot undo the division above, and per-entity counts are
+recomputed from what survived. `bytes_truncated` is a different fact from `edges_truncated`, true alongside
+it, and set too when the bundle is still over and nothing more may go. The trim runs after `scope_fallback`,
+which reports where matches came from, not what fit. `get_node`, `graph` and export do not share this path.
+
 **Related entities (off by default).** With `retrieval.related_entities` on, the bundle carries a
 separate `related_entities` section: entities near the admitted ones by summary-embedding distance,
 each with that distance and the bundle entity it sits near. They are **never** merged into `edges` —
