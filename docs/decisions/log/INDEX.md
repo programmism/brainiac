@@ -35,6 +35,7 @@ below. [Observability · Retrieval & embeddings · Security & isolation · Stora
 
 ## Consolidation & extraction
 
+- `2026-12-28` [A half-life says what the claim means, not that the type exists](consolidation.md#2026-12-28--a-half-life-says-what-the-claim-means-not-that-the-type-exists)
 - `2026-12-28` [A move is its own verb, and it may reach the global pool](consolidation.md#2026-12-28--a-move-is-its-own-verb-and-it-may-reach-the-global-pool)
 - `2026-12-17` [The cross-scope section answers to the same decisions](consolidation.md#2026-12-17--the-cross-scope-section-answers-to-the-same-decisions)
 - `2026-12-16` [A split candidate is a question, and a question can be answered](consolidation.md#2026-12-16--a-split-candidate-is-a-question-and-a-question-can-be-answered)
@@ -46,7 +47,7 @@ below. [Observability · Retrieval & embeddings · Security & isolation · Stora
 - `2026-12-16` [Freshness decays; it does not expire at 180 days](consolidation.md#2026-12-16--freshness-decays-it-does-not-expire-at-180-days)
 - `2026-12-16` [Pair review, and where `confidence` comes from](consolidation.md#2026-12-16--pair-review-and-where-confidence-comes-from)
 - `2026-12-16` [One nearest-neighbour computation, two consumers](consolidation.md#2026-12-16--one-nearest-neighbour-computation-two-consumers)
-- `2026-12-16` [A conflict needs an arity or an assertion](consolidation.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)
+- `2026-12-16` [A conflict needs an arity or an assertion](consolidation-2.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)
 - `2026-12-16` [One relationship registry, with declared inverses](consolidation-2.md#2026-12-16--one-relationship-registry-with-declared-inverses)
 - `2026-12-11` [Rank and page the consolidation queue](consolidation-2.md#2026-12-11--rank-and-page-the-consolidation-queue)
 - `2026-12-11` [Report duplicates across project scopes](consolidation-2.md#2026-12-11--report-duplicates-across-project-scopes)

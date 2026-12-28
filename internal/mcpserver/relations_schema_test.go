@@ -12,7 +12,10 @@ import (
 	"github.com/programmism/brainiac/internal/core"
 )
 
-var declaredTypesRE = regexp.MustCompile(`Declared types: ([^.]+)\.`)
+// The schema SUGGESTS types; the registry DECLARES them, and it is wider — a
+// type may be declared for its half-life alone without being offered to a
+// writer (#510). So this checks one direction: everything suggested is real.
+var suggestedTypesRE = regexp.MustCompile(`Suggested types: ([^.]+)\.`)
 
 func TestToolSchemasQuoteTheRelationRegistry(t *testing.T) {
 	cases := []struct {
@@ -29,9 +32,9 @@ func TestToolSchemasQuoteTheRelationRegistry(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: field %s is gone", tc.name, tc.field)
 		}
-		m := declaredTypesRE.FindStringSubmatch(f.Tag.Get("jsonschema"))
+		m := suggestedTypesRE.FindStringSubmatch(f.Tag.Get("jsonschema"))
 		if m == nil {
-			t.Fatalf("%s: schema no longer lists 'Declared types: …' — update it with the registry", tc.name)
+			t.Fatalf("%s: schema no longer lists 'Suggested types: …' — update it with the registry", tc.name)
 		}
 		names := strings.Split(m[1], ", ")
 		if len(names) < 2 {

@@ -48,10 +48,13 @@ row has zero confirmations and no confirmation time. Rows that predate the count
 **Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
 memory of *decisions*, not a fact dump.
 
-**Relationship vocabulary:** `core.relationRegistry` declares each known edge type with its inverse and
-its arity. It is read-time only — `link` stores the type string it was given — and open: an undeclared
-type is a valid edge that simply has no inverse and is never paired as a contradiction. Only types
-declared to hold one target per source can contradict. Verbs that name an operation (`supersedes`,
+**Relationship vocabulary:** `core.relationRegistry` declares each known edge type with its half-life,
+and optionally its inverse and its arity. Every entry must say how long its kind of claim holds; naming
+an inverse is a separate statement, so a type may be declared for its half-life alone (#510). It is
+read-time only — `link` stores the type string it was given — and open: an undeclared type is a valid
+edge that simply has no inverse, ages as an observation, and is never paired as a contradiction. Only
+types declared to hold one target per source can contradict. The registry is wider than the list the
+tools suggest to a writer: §8.5 says why. Verbs that name an operation (`supersedes`,
 `same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation and
 `link` **refuses** them, naming the operation to use. The refusal writes nothing, not even the
 endpoints. Operations themselves (and import, which restores an export) write their edges directly and

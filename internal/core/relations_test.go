@@ -6,6 +6,7 @@ package core
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // The registry is consulted on every conflict check, so an entry that is not
@@ -22,6 +23,13 @@ func TestRelationRegistryIsWellFormed(t *testing.T) {
 		}
 		seen[r.Canonical] = "canonical"
 
+		if r.Inverse == "" {
+			// No inverse declared, which RelationInverse already reports as "".
+			// A type may be declared for its half-life alone (#510): naming an
+			// inverse is a second statement, and guessing one would put words
+			// in the writer's mouth.
+			continue
+		}
 		inv, ok := LookupRelation(r.Inverse)
 		if !ok {
 			t.Errorf("%q declares inverse %q, which is not in the registry", r.Canonical, r.Inverse)
@@ -30,6 +38,12 @@ func TestRelationRegistryIsWellFormed(t *testing.T) {
 		if inv.Inverse != r.Canonical {
 			t.Errorf("inverse of %q is %q, whose inverse is %q, not %q",
 				r.Canonical, r.Inverse, inv.Inverse, r.Canonical)
+		}
+	}
+
+	for _, r := range relationRegistry {
+		if r.HalfLife <= 0 {
+			t.Errorf("%q declares no half-life; say how long that kind of claim holds, or leave the type out", r.Canonical)
 		}
 	}
 
@@ -130,5 +144,48 @@ func TestRelationVocabularyQuotesTheRegistry(t *testing.T) {
 	}
 	if n := len(KnownRelations()); n != len(relationRegistry) {
 		t.Errorf("KnownRelations returned %d entries; want %d", n, len(relationRegistry))
+	}
+}
+
+// Declaring a type for its half-life also declares it many-valued, which takes
+// a hub repeating it out of the split candidates (#480). That is the intended
+// reading for every type added in #510 — a second target is a second fact — so
+// it is pinned here rather than discovered by someone wondering why the
+// librarian went quiet.
+func TestHalfLifeOnlyTypesAreManyValuedAndAgeByMeaning(t *testing.T) {
+	many := map[string]bool{}
+	for _, s := range ManyValuedSpellings() {
+		many[s] = true
+	}
+	for _, c := range []struct {
+		typ  string
+		want time.Duration
+	}{
+		{"constrains", HalfLifeDecision},
+		{"has_finding", HalfLifeDecision},
+		{"evidence_for", HalfLifeDecision},
+		{"implements", HalfLifeStructure},
+		{"extends", HalfLifeStructure},
+	} {
+		if got := HalfLifeOf(c.typ); got != c.want {
+			t.Errorf("HalfLifeOf(%q) = %v; want %v", c.typ, got, c.want)
+		}
+		if !many[c.typ] {
+			t.Errorf("%q is declared, so it must be many-valued: a second target is a second fact", c.typ)
+		}
+	}
+
+	// A reserved verb's edges age by what they record, while the verb itself
+	// stays out of the registry.
+	if _, isType := LookupRelation("supersedes"); isType {
+		t.Error("supersedes must not be a relation type; it names an operation")
+	}
+	if got := HalfLifeOf("supersedes"); got != HalfLifeDecision {
+		t.Errorf("HalfLifeOf(supersedes) = %v; want %v — a replacement that happened does not drift", got, HalfLifeDecision)
+	}
+
+	// And a type nobody has classified keeps the honest default.
+	if got := HalfLifeOf("related_to"); got != HalfLifeObservation {
+		t.Errorf("HalfLifeOf(related_to) = %v; want the observation default %v", got, HalfLifeObservation)
 	}
 }

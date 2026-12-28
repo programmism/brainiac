@@ -78,9 +78,16 @@ stamped `author=local-llm`. The gate is a config toggle — `extraction.review` 
    claim outlives a one-off. Below `core.StaleFreshness` (0.5) the relationship is listed for review.
    An age cutoff could say only "older than N": every edge crossed it on the same schedule whatever it
    claimed, and the whole backlog arrived at once. An undeclared type with no restatements still reaches
-   the mark at exactly that old cutoff — until the vocabulary and the confirmations are there, the gain
-   is the ordering rather than a shorter queue. Half-lives live in the relationship registry (§2),
-   one place, and are read at query time.
+   the mark at exactly that old cutoff. Half-lives live in the relationship registry (§2), one place,
+   and are read at query time, so a reclassification needs no migration and is reversible.
+
+   The registry is **wider than the list the tools suggest**: a type may be declared only to say how
+   long its claim holds, carrying no inverse, because naming an inverse is a second statement about
+   what the type means. A vague type is left undeclared on purpose — nothing has been said about what
+   it claims, so the observation default is the honest answer. Declaring a type also declares it
+   many-valued, which keeps a hub that repeats it out of the split candidates (#480). The edges a
+   reserved verb's operation writes get a half-life too (`core.reservedHalfLives`), since the verb
+   itself must stay out of the registry.
 
 4a. **Pair review** — the curation consumer of §8's neighbour computation. `core.NeighborQueue` lists
    near pairs that no current edge joins and nobody has decided about, nearest first; the cutoff is a

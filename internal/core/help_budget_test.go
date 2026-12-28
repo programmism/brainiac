@@ -72,6 +72,29 @@ func TestHelpStatesTheHalfLives(t *testing.T) {
 		}
 	}
 
+	// Every type the table names must actually age that way. The page lists
+	// examples by hand, so without this a reclassification leaves it lying —
+	// and the expectation is read out of the registry, not written beside it.
+	for _, row := range []struct {
+		label string
+		want  time.Duration
+	}{
+		{"decisions", HalfLifeDecision},
+		{"structure", HalfLifeStructure},
+		{"observations", HalfLifeObservation},
+	} {
+		named := typesNamedInRow(text, row.label)
+		if len(named) == 0 {
+			t.Fatalf("%s: the %s row names no relationship types — did the table change shape?", name, row.label)
+		}
+		for _, typ := range named {
+			if got := HalfLifeOf(typ); got != row.want {
+				t.Errorf("%s lists %q under %s (%s), but it ages in %s",
+					name, typ, row.label, days(row.want), days(got))
+			}
+		}
+	}
+
 	// The review threshold is quoted as a fraction in prose, so the page only
 	// stays right while it is a half.
 	if StaleFreshness != 0.5 {
@@ -83,3 +106,26 @@ func TestHelpStatesTheHalfLives(t *testing.T) {
 }
 
 func months(d time.Duration) string { return fmt.Sprintf("%.0f months", d.Hours()/24/30) }
+
+// typesNamedInRow pulls the <code>type</code> names out of the table row whose
+// first cell is label. It is deliberately literal about the markup: if the page
+// is restructured the row goes missing, and a row with no types fails loudly
+// rather than passing on an empty list.
+func typesNamedInRow(text, label string) []string {
+	row := "<tr><td>" + label + "</td>"
+	i := strings.Index(text, row)
+	if i < 0 {
+		return nil
+	}
+	end := strings.Index(text[i:], "</tr>")
+	if end < 0 {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(text[i:i+end], "<code>")[1:] {
+		if j := strings.Index(part, "</code>"); j > 0 {
+			out = append(out, part[:j])
+		}
+	}
+	return out
+}
