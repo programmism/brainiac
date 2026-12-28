@@ -46,15 +46,16 @@ empty, and a restatement costs them nothing. A first save asserts, it does not c
 row has zero confirmations and no confirmation time. Rows that predate the count start at zero.
 
 **Design rule:** every edge carries **`why` + provenance + author**. That triple is what makes this a
-memory of *decisions*, not a fact dump.
+memory of *decisions*, not a fact dump. `core.Link` refuses an empty or whitespace-only `why`, and
+`Capture` before creating the endpoints, so every way in meets the rule and a rejected capture leaves
+nothing behind. It carries `ErrInvalidInput`: an adapter answers that as a bad request (#521).
 
 **Relationship vocabulary:** `core.relationRegistry` declares each known edge type with its half-life,
 and optionally its inverse and its arity. Every entry must say how long its kind of claim holds; naming
 an inverse is a separate statement, so a type may be declared for its half-life alone (#510). It is
-read-time only — `link` stores the type string it was given — and open: an undeclared type is a valid
-edge that simply has no inverse, ages as an observation, and is never paired as a contradiction. Only
-types declared to hold one target per source can contradict. The registry is wider than the list the
-tools suggest to a writer: §8.5 says why. Verbs that name an operation (`supersedes`,
+read-time only — `link` stores the type it was given — and open: an undeclared type is a valid edge
+with no inverse, ageing as an observation and never pairing as a contradiction. Only types declared to
+hold one target per source can contradict; the registry is wider than the tools suggest (§8.5). Verbs that name an operation (`supersedes`,
 `same_as`, `retires`) are reserved and are not edge types; the registry maps each to its operation and
 `link` **refuses** them, naming the operation to use. The refusal writes nothing, not even the
 endpoints. Operations themselves (and import, which restores an export) write their edges directly and
@@ -139,12 +140,11 @@ and its own relative gap from its nearest hit. All lists use the same project le
 thing may grow: a bundle's measured size climbs while every count stands still. `core.MaxRecallBytes` caps
 the answer in the unit `recall_log` measures — the JSON encoding of the bundle — the only unit in which the
 log can confirm the cap holds. Over it, whole items go from the bottom of the ranking, least load-bearing
-first: hints, relationships, passages, entities. The first passage and the first entity always survive, so
-an answer never comes back empty, and no text is cut mid-item. Relationships come off the tail, which holds
-depth above each entity's reserved one, so the cut cannot undo the division above, and per-entity counts are
-recomputed from what survived. `bytes_truncated` is a different fact from `edges_truncated`, true alongside
-it, and set too when the bundle is still over and nothing more may go. The trim runs after `scope_fallback`,
-which reports where matches came from, not what fit. `get_node`, `graph` and export do not share this path.
+first: hints, relationships, passages, entities. The first passage and the first entity always survive, and
+no text is cut mid-item. Relationships come off the tail, which holds depth above each entity's reserved
+one, so the cut cannot undo the division above; per-entity counts are recomputed from what survived.
+`bytes_truncated` is a different fact from `edges_truncated`, true alongside it, and set too when nothing
+more may go. It runs after `scope_fallback`; `get_node`, `graph` and export do not share this path.
 
 **Related entities (off by default).** With `retrieval.related_entities` on, the bundle carries a
 separate `related_entities` section: entities near the admitted ones by summary-embedding distance,

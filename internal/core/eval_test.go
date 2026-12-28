@@ -25,7 +25,7 @@ func TestEvalRecallAtK(t *testing.T) {
 		}
 	}
 	edge := GoldenEdge{From: "OrderService", Type: "publishes_to", To: "Kafka"}
-	if _, err := c.Link(ctx, LinkInput{From: edge.From, Type: edge.Type, To: edge.To}); err != nil {
+	if _, err := c.Link(ctx, LinkInput{From: edge.From, Type: edge.Type, To: edge.To, Why: "seeded from the golden set"}); err != nil {
 		t.Fatalf("seed edge: %v", err)
 	}
 

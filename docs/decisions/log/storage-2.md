@@ -2,6 +2,20 @@
 
 Part of the [decision log](INDEX-2.md). See [earlier entries](storage.md).
 
+### 2026-07-01 — Edge uniqueness (#71): migration 0003 adds a partial unique index on current edges
+
+`(from_id,to_id,type) WHERE status='current'` (dedups any pre-existing first). `InsertEdge` is now an
+**upsert** — a repeated `link` refreshes the rationale/provenance instead of creating a duplicate.
+`RepointEdges` (merge) is conflict-safe: colliding edges are marked historical rather than duplicated.
+DB-gated test: re-linking returns the same edge id and refreshes `why`. (#71)
+
+### 2026-07-01 — Storage optimizations (#30): `Core.Reembed` rebuilds every chunk's vector from stored
+
+raw text (the embedding-model-upgrade path, no source re-read — §13.5), exposed as `kb reembed`.
+`Core.SetChunkTier` moves chunks hot↔cold (cold excluded from default search — §13.4). Quantization
+progression (halfvec→int8→binary) is documented in [ADR 0003](../0003-cold-tier-at-scale.md);
+schema is already `halfvec`. DB-gated tests (reembed lowers distance; cold hidden from search). (#30)
+
 ### 2026-07-01 — Backups (#28): `scripts/backup.sh` (gzipped `pg_dump --clean` through the `db`
 
 container, retention `BACKUP_RETENTION`=14) + `scripts/restore.sh` (confirmed restore) +

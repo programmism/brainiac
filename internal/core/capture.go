@@ -24,6 +24,11 @@ func (c *Core) Capture(ctx context.Context, in CaptureInput) (*model.Edge, error
 	if op, reserved := ReservedRelationOp(in.Type); reserved {
 		return nil, ErrReservedRelation{Type: in.Type, Op: op}
 	}
+	// Before the endpoints, not after: a refusal that has already written two
+	// nodes is a refusal that changed the memory.
+	if err := validateLinkInput(in.LinkInput); err != nil {
+		return nil, err
+	}
 	for _, endpoint := range []struct{ name, summary string }{
 		{in.From, in.FromSummary},
 		{in.To, in.ToSummary},

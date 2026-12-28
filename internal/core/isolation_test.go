@@ -162,7 +162,7 @@ func TestHardIsolationWritePin(t *testing.T) {
 		Discriminators: map[string]string{"project": "B"}}); !errors.Is(err, ErrForbiddenNamespace) {
 		t.Fatalf("remember into B must be forbidden, got %v", err)
 	}
-	if _, err := c.Link(ctxAs(a), LinkInput{From: "X", Type: "writes_to", To: "Y",
+	if _, err := c.Link(ctxAs(a), LinkInput{From: "X", Type: "writes_to", To: "Y", Why: "the wall, not the reason, is what this checks",
 		Discriminators: map[string]string{"project": "B"}}); !errors.Is(err, ErrForbiddenNamespace) {
 		t.Fatalf("link into B must be forbidden, got %v", err)
 	}
