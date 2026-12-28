@@ -53,7 +53,7 @@ controls you only need when the everyday path isn't enough. See "Everyday vs adv
 | **import / ingest** | 1 | Bulk-import a Notion page or a markdown dir | Pulling a source in wholesale |
 | **supersede** | 2 | New **node** replaces old: adds a `supersedes` edge, old → `historical` (kept, not deleted) | A decision changed — keep the "why we changed our minds" |
 | **disambiguate** | 2 | Re-scope one node by adding identity axes (`env=prod`) | You realize a node conflates two things; move the whole node under an axis |
-| **move_node** | 1 | Move one node to another project, or to the global pool; edges follow | A fact was saved under the wrong project and nothing in the right one can reach it |
+| **move_node** | 2 | Move one node to another project, or to the global pool; edges follow | A fact was saved under the wrong project and nothing in the right one can reach it |
 | **consolidate** | 2 | The "librarian pass" — proposes merges/splits/conflicts/stale/rollups. **Proposes only** | Periodically, to review graph health (the review queue) |
 | **merge** | 2 | Fold a duplicate node into a keeper (edges repointed, aliases kept, reversible) | Two nodes are the *same* entity |
 | **split** | 2 | Carve a tangled node into scoped children, routing its edges | One node's edges contradict — it's really two entities (prod vs staging) |

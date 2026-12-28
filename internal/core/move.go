@@ -39,9 +39,11 @@ type MoveResult struct {
 	To   string `json:"to"`
 	// Moved is false when the entity already lived there.
 	Moved bool `json:"moved"`
-	// CrossingEdges counts the entity's relationships whose other end is now in
-	// a different project. A link cannot make one of those, so every one of them
-	// is a relationship this move pulled away from its neighbourhood.
+	// CrossingEdges counts the entity's relationships whose other end is now in a
+	// different, named project. No write produces one — a project link resolves
+	// its endpoint in that project or globally — so each is a relationship this
+	// move pulled away from its neighbourhood. An edge to a global entity is not
+	// counted: every project may reach the global pool.
 	CrossingEdges int `json:"crossing_edges"`
 	// SameNameElsewhere lists the projects (empty = global) that also hold a
 	// current entity of this name. The move did not touch them; it may have made
@@ -87,7 +89,8 @@ func (c *Core) MoveNode(ctx context.Context, nodeID string, to MoveTarget) (*Mov
 		if err != nil {
 			if errors.Is(err, errIdentityTaken) {
 				return fmt.Errorf("cannot move %q to %s: an entity of that name is already there — "+
-					"a move relocates one entity, it never folds two", node.CanonicalName, Where(to.Project))
+					"a move relocates one entity, it never folds two. %s",
+					node.CanonicalName, Where(to.Project), foldAdvice(to.Project))
 			}
 			return err
 		}
@@ -100,7 +103,7 @@ func (c *Core) MoveNode(ctx context.Context, nodeID string, to MoveTarget) (*Mov
 
 	// Read-only follow-ups, outside the move's transaction: they describe what
 	// the memory now looks like and must not be able to fail the move.
-	if n, err := store.CountCrossProjectEdges(ctx, c.pool, res.Node.ID, to.Project); err == nil {
+	if n, err := store.CountEdgesCrossingProjects(ctx, c.pool, res.Node.ID, to.Project); err == nil {
 		res.CrossingEdges = n
 	}
 	if others, err := store.FindCurrentNodesByName(ctx, c.pool, res.Node.CanonicalName, nil, store.NoWall()); err == nil {
@@ -134,6 +137,17 @@ func retarget(disc map[string]string, to string) map[string]string {
 		return nil
 	}
 	return out
+}
+
+// foldAdvice is the way out when the target name is taken and the two really are
+// one entity. A merge may cross between a project and the global pool but never
+// between two projects (#474), so the route into a project runs through global:
+// move this entity there, merge the two, then move the survivor on.
+func foldAdvice(toProject string) string {
+	if toProject == "" {
+		return "If they are the same entity, merge them: a merge may cross between a project and the global pool."
+	}
+	return "If they are the same entity, move this one to the global pool, merge them there, then move the survivor."
 }
 
 // Where names a project for a human, including the nameless one. Exported so an

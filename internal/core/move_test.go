@@ -88,9 +88,23 @@ func TestMoveBetweenProjectsKeepsEdgesAndReportsCrossings(t *testing.T) {
 	if len(after) != len(before) || len(after) == 0 {
 		t.Fatalf("edges must follow the entity: %d before, %d after", len(before), len(after))
 	}
-	// Both of Alpha's neighbours (Beta in A, Shared in global) are now elsewhere.
-	if res.CrossingEdges != len(after) {
-		t.Fatalf("crossing edges = %d, want %d", res.CrossingEdges, len(after))
+	// Of Alpha's two neighbours only Beta (project A) is now in a different
+	// named project; the edge to Shared (global) is reachable from anywhere.
+	if res.CrossingEdges != 1 {
+		t.Fatalf("crossing edges = %d, want 1 (Beta in A; the global edge is not a crossing)", res.CrossingEdges)
+	}
+}
+
+// Moving into the global pool crosses nothing: every project may reach a global
+// entity, so its edges to project nodes are ordinary (#470/#472, #484).
+func TestMoveToGlobalReportsNoCrossings(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ids := isoFixture(t, c, pool)
+
+	res := mustMove(t, c, ids["Alpha"], MoveTarget{Global: true})
+	if res.CrossingEdges != 0 {
+		t.Fatalf("crossing edges after a move to global = %d, want 0", res.CrossingEdges)
 	}
 }
 

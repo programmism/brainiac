@@ -157,11 +157,16 @@ func GetChunksBySourceURI(ctx context.Context, db DBTX, uri string, limit int, w
 	return chunks, rows.Err()
 }
 
-// CountCrossProjectEdges counts the node's current relationships whose other end
-// lives in a different project. Nothing creates such an edge: a link resolves
-// both endpoints in one scope. They appear only when an entity is moved out from
-// under its relationships, which is why a move reports the number (#483).
-func CountCrossProjectEdges(ctx context.Context, db DBTX, nodeID, project string) (int, error) {
+// CountEdgesCrossingProjects counts the node's current relationships whose other
+// end is in a DIFFERENT, non-empty project. An edge to a global entity is not a
+// crossing: a project-scoped link resolves its endpoint globally when the project
+// has none (#470/#472), and the recall lens admits such an edge (#484). Only an
+// edge between two named projects is one no write can produce, which is why a
+// move reports the number (#483, corrected in #508).
+func CountEdgesCrossingProjects(ctx context.Context, db DBTX, nodeID, project string) (int, error) {
+	if project == "" {
+		return 0, nil // a global entity crosses nothing: every project may reach it
+	}
 	var n int
 	err := db.QueryRow(ctx, `
 		SELECT count(*)
@@ -169,6 +174,7 @@ func CountCrossProjectEdges(ctx context.Context, db DBTX, nodeID, project string
 		JOIN nodes other ON other.id = CASE WHEN e.from_id = $1 THEN e.to_id ELSE e.from_id END
 		WHERE (e.from_id = $1 OR e.to_id = $1)
 		  AND e.status = 'current'
+		  AND other.project <> ''
 		  AND other.project <> $2`, nodeID, project).Scan(&n)
 	return n, err
 }
