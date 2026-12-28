@@ -3,6 +3,8 @@
 Brainiac stores everything — the graph, vectors, and provenance — in **one Postgres**, so a single
 `pg_dump` is a complete, consistent backup (SYSTEM.md §16). No cross-store sync to coordinate.
 
+For the retrieval-quality run on an isolated stand, see [eval.md](eval.md).
+
 ## Backup
 ```bash
 ./scripts/backup.sh            # → backups/brainiac-<UTC-stamp>.sql.gz

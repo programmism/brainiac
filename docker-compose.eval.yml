@@ -1,0 +1,18 @@
+# Eval override (#506): an isolated stand for running the golden set locally.
+#
+# It publishes Postgres and Ollama on ports nothing else uses, so an eval run
+# cannot reach — or be reached by — a stack already running on this machine.
+# Use it with its own project name, never the default one:
+#
+#   docker compose -p brainiac-eval -f docker-compose.yml -f docker-compose.eval.yml \
+#     --env-file .env.example up -d db ollama
+#
+# See docs/eval.md for the whole recipe, including teardown.
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:55433:5432"
+  ollama:
+    ports:
+      - "127.0.0.1:11435:11434"

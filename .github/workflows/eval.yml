@@ -4,6 +4,10 @@ name: Eval
 # with the real embedder and fail if source recall@k drops below a floor. Runs weekly and on
 # demand rather than on every PR, because it brings up the full stack + Ollama and
 # pulls the embedding model (heavy); model/threshold changes should dispatch it.
+#
+# To run the same thing on your own machine — on a stand that cannot touch a
+# running stack — follow docs/eval.md. Do not copy the steps below: they use the
+# default compose project, which on a developer machine is the live one.
 
 on:
   workflow_dispatch:
