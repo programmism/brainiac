@@ -8,6 +8,7 @@ verb matches the mistake.</p>
   <tr><td>supersede</td><td>It <em>was</em> true and now something replaces it</td></tr>
   <tr><td>merge</td><td>One thing got written down twice</td></tr>
   <tr><td>disambiguate</td><td>One name is covering two things, and you want to tag this one</td></tr>
+  <tr><td>move_node</td><td>The entity is right, but it was filed under the wrong project</td></tr>
   <tr><td>split</td><td>One name is covering two things, and both need to exist</td></tr>
   <tr><td>dismiss_split</td><td>It only looks tangled; it really is one thing</td></tr>
   <tr><td>edge_status</td><td>A single relationship is confirmed, doubtful, or no longer true</td></tr>
@@ -42,6 +43,30 @@ variant then lands as a separate entity instead of piling onto this one.</p>
 
 <p>It refuses if the resulting identity is already taken — that case is a
 merge.</p>
+
+<h4>move_node — right entity, wrong project</h4>
+
+<p>Somebody saved a fact about one project while working in another, and now
+the entity sits alone: nothing in its real project can point at it, because a
+relationship is written inside one project and never reaches across. Move it,
+and its relationships come along — they are attached to the entity itself, not
+to the project it was filed under.</p>
+
+<p>The target is either another project or the shared global pool. You have to
+say which; it is never assumed, because moving something into the global pool
+shows it to every project.</p>
+
+<p>It refuses when the target already holds an entity of that name. That is not
+a move: it asks for two entities to become one, and a project boundary exists
+because somebody said these are two different things. Tags like
+<code>env=prod</code> are kept — they say what the entity is, not where it is
+filed.</p>
+
+<p>Two things are reported back, because nothing else would tell you. How many
+of its relationships now cross a project boundary — a sign the entity was moved
+away from its neighbours rather than towards them. And whether the same name
+also lives somewhere else, which is the librarian's cue to ask about a
+duplicate.</p>
 
 <h4>split — separate them properly</h4>
 

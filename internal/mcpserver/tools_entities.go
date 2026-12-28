@@ -109,3 +109,35 @@ func disambiguateTool(c *core.Core) mcp.ToolHandlerFor[disambiguateIn, disambigu
 		return text(fmt.Sprintf("re-scoped %q to %q", node.CanonicalName, scope)), disambiguateOut{NodeID: node.ID, ScopeKey: scope}, nil
 	}
 }
+
+func moveNodeTool(c *core.Core) mcp.ToolHandlerFor[moveNodeIn, moveNodeOut] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in moveNodeIn) (*mcp.CallToolResult, moveNodeOut, error) {
+		res, err := c.MoveNode(ctx, in.NodeID, core.MoveTarget{Project: in.ToProject, Global: in.ToGlobal})
+		if err != nil {
+			return nil, moveNodeOut{}, err
+		}
+		return text(moveSummary(res)), moveNodeOut{
+			NodeID:            res.Node.ID,
+			ScopeKey:          model.ScopeKey(res.Node.Discriminators),
+			Moved:             res.Moved,
+			CrossingEdges:     res.CrossingEdges,
+			SameNameElsewhere: res.SameNameElsewhere,
+		}, nil
+	}
+}
+
+// moveSummary is the sentence a client reads: what moved, plus the two things
+// the move may have left behind that nothing else would tell them about.
+func moveSummary(res *core.MoveResult) string {
+	if !res.Moved {
+		return fmt.Sprintf("%q is already in %s — nothing moved", res.Node.CanonicalName, core.Where(res.To))
+	}
+	out := fmt.Sprintf("moved %q from %s to %s", res.Node.CanonicalName, core.Where(res.From), core.Where(res.To))
+	if res.CrossingEdges > 0 {
+		out += fmt.Sprintf("; %d relationship(s) now cross a project boundary", res.CrossingEdges)
+	}
+	if len(res.SameNameElsewhere) > 0 {
+		out += fmt.Sprintf("; the same name also lives in %d other scope(s)", len(res.SameNameElsewhere))
+	}
+	return out
+}

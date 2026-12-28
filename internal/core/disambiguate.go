@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/programmism/brainiac/internal/model"
@@ -42,25 +43,13 @@ func (c *Core) Disambiguate(ctx context.Context, nodeID string, add map[string]s
 		}
 
 		merged := mergeDiscriminators(node.Discriminators, add)
-		newScope := model.ScopeKey(merged)
-		if newScope == model.ScopeKey(node.Discriminators) {
-			updated = node // no-op: already in that scope
-			return nil
+		if _, err := rescopeNode(ctx, db, node, merged); err != nil {
+			if errors.Is(err, errIdentityTaken) {
+				return fmt.Errorf("an entity %q already exists in scope %q — use merge, not disambiguate",
+					node.CanonicalName, model.ScopeKey(merged))
+			}
+			return err
 		}
-
-		// Guard: don't collapse into an existing entity's identity.
-		existing, err := store.GetNodeByCanonicalNameScoped(ctx, db, node.CanonicalName, newScope)
-		if err != nil {
-			return fmt.Errorf("collision check: %w", err)
-		}
-		if existing != nil && existing.ID != node.ID {
-			return fmt.Errorf("an entity %q already exists in scope %q — use merge, not disambiguate", node.CanonicalName, newScope)
-		}
-
-		if err := store.UpdateNodeScope(ctx, db, node.ID, merged); err != nil {
-			return fmt.Errorf("update scope: %w", err)
-		}
-		node.Discriminators = merged
 		updated = node
 		return nil
 	})

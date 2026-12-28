@@ -31,6 +31,12 @@ func TestByIdMutationsRespectWall(t *testing.T) {
 	if _, err := c.Disambiguate(ctxAs(a), own, map[string]string{"project": "C"}); !errors.Is(err, ErrForbiddenNamespace) {
 		t.Fatalf("disambiguate changing project must be forbidden, got %v", err)
 	}
+	if _, err := c.MoveNode(ctxAs(a), own, MoveTarget{Project: "C"}); !errors.Is(err, ErrForbiddenNamespace) {
+		t.Fatalf("move of an own node must be forbidden, got %v", err)
+	}
+	if _, err := c.MoveNode(ctxAs(a), foreign, MoveTarget{Global: true}); !errors.Is(err, ErrForbiddenNamespace) {
+		t.Fatalf("move of a foreign node must be forbidden, got %v", err)
+	}
 	// An operator (no principal) can mutate across namespaces (no regression).
 	if err := c.Supersede(context.Background(), foreign, own, "why", "t"); err != nil {
 		t.Fatalf("operator supersede should succeed: %v", err)

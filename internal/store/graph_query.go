@@ -156,3 +156,19 @@ func GetChunksBySourceURI(ctx context.Context, db DBTX, uri string, limit int, w
 	}
 	return chunks, rows.Err()
 }
+
+// CountCrossProjectEdges counts the node's current relationships whose other end
+// lives in a different project. Nothing creates such an edge: a link resolves
+// both endpoints in one scope. They appear only when an entity is moved out from
+// under its relationships, which is why a move reports the number (#483).
+func CountCrossProjectEdges(ctx context.Context, db DBTX, nodeID, project string) (int, error) {
+	var n int
+	err := db.QueryRow(ctx, `
+		SELECT count(*)
+		FROM edges e
+		JOIN nodes other ON other.id = CASE WHEN e.from_id = $1 THEN e.to_id ELSE e.from_id END
+		WHERE (e.from_id = $1 OR e.to_id = $1)
+		  AND e.status = 'current'
+		  AND other.project <> $2`, nodeID, project).Scan(&n)
+	return n, err
+}

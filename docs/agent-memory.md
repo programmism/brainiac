@@ -93,6 +93,7 @@ Use the repair that matches the evidence. `link` refuses these verbs — writing
 so it names the operation instead:
 - `supersede` replaces an outdated decision and preserves its history.
 - `disambiguate` moves a whole node under one identity value, such as `env=prod`.
+- `move_node` relocates a node filed under the wrong project, or into the global pool.
 - `merge` folds two nodes for the same entity in the same scope into one keeper.
 - `split` separates a node whose relationships belong to distinct entities. Route
   each relationship to the child it describes. Add identity axes when a real

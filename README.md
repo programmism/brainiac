@@ -69,7 +69,7 @@ Brainiac never writes prose; it retrieves, the agent synthesizes.
 - 🕸️ **Knowledge graph** — every edge records the rationale, source, and author.
 - 💬 **Chat-driven capture** — tell your agent "save this" and it lands with its links.
 - 🔌 **MCP server** — plug into any MCP agent; tools: `search`, `recall`, `remember`,
-  `link`, `get_node`, `rollup`, `disambiguate`, `supersede`, `add_document`, `ingest`,
+  `link`, `get_node`, `rollup`, `disambiguate`, `move_node`, `supersede`, `add_document`, `ingest`,
   `proposals`, `review_proposal`, plus the operator set (`health`, `system_status`,
   `graph`, `logs`, `consolidate`, `merge`, `split`, `edge_status`) on a Layer-1 deployment.
 - 🗂️ **Multi-project memory** — one instance, many projects; same-named entities stay
@@ -183,10 +183,10 @@ One Brainiac serves many projects. Two things are deliberately separate:
 - **Visibility** — `recall`/`search` with a `project` return that project **+ global**;
   omit it to look across everything. It's a soft lens (nothing hidden), not a wall.
 
-Introduce finer axes only when you actually see a conflation: `disambiguate` re-scopes a
-whole entity (e.g. "this is the prod one"), and the librarian's **split** detector
-proposes separating a node whose facts contradict. Need enforced isolation
-(privacy/compliance)? Run a separate stack per team. Details:
+Filed under the wrong one? `move_node` relocates an entity, edges and all. Introduce
+finer axes only when you see a conflation: `disambiguate` re-scopes a whole entity
+("this is the prod one"), and the librarian's **split** detector proposes separating a
+node whose facts contradict. Enforced isolation? Run a separate stack per team. Details:
 **[docs/agent-memory.md](docs/agent-memory.md)**.
 
 ---
@@ -197,11 +197,11 @@ New to the verbs? **[Concepts & Workflows](docs/concepts-and-workflows.md)** exp
 and what each does / when to use it.
 
 - **MCP tools:** `search` · `recall` · `remember` · `link` · `get_node` · `rollup` ·
-  `disambiguate` · `supersede` · `add_document` · `ingest` · `proposals` · `review_proposal` ·
+  `disambiguate` · `move_node` · `supersede` · `add_document` · `ingest` · `proposals` · `review_proposal` ·
   operator-only: `health` · `system_status` · `graph` · `logs` · `consolidate` · `merge` ·
   `split` · `edge_status`
 - **CLI (`kb` / `./brainiac`):** `search` · `recall` · `remember` · `link` · `node` ·
-  `rollup` · `disambiguate` · `supersede` · `import` · `consolidate` · `merge` · `split` ·
+  `rollup` · `disambiguate` · `move` · `supersede` · `import` · `consolidate` · `merge` · `split` ·
   `retire-edge` · `confirm` · `flag-stale` · `export` · `namespace` · `audit` · `reembed` ·
   `eval` · `migrate` · `health`
 - **HTTP API:** `GET /api/{health,system,search,recall,node,graph,consolidate,capabilities,logs}`,

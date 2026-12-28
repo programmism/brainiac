@@ -32,6 +32,7 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 
 ## Consolidation & extraction
 
+- `2026-12-28` [A move is its own verb, and it may reach the global pool](consolidation.md#2026-12-28--a-move-is-its-own-verb-and-it-may-reach-the-global-pool)
 - `2026-12-17` [The cross-scope section answers to the same decisions](consolidation.md#2026-12-17--the-cross-scope-section-answers-to-the-same-decisions)
 - `2026-12-16` [A split candidate is a question, and a question can be answered](consolidation.md#2026-12-16--a-split-candidate-is-a-question-and-a-question-can-be-answered)
 - `2026-12-16` [A written rollup answers the report](consolidation.md#2026-12-16--a-written-rollup-answers-the-report)
@@ -45,8 +46,8 @@ Open only the topic file you need; the living spec is [../../../SYSTEM.md](../..
 - `2026-12-16` [A conflict needs an arity or an assertion](consolidation.md#2026-12-16--a-conflict-needs-an-arity-or-an-assertion)
 - `2026-12-16` [One relationship registry, with declared inverses](consolidation.md#2026-12-16--one-relationship-registry-with-declared-inverses)
 - `2026-12-11` [Rank and page the consolidation queue](consolidation.md#2026-12-11--rank-and-page-the-consolidation-queue)
-- `2026-12-11` [Report duplicates across project scopes](consolidation.md#2026-12-11--report-duplicates-across-project-scopes)
-- `2026-12-11` [Keep non-ASCII letters in dedup keys](consolidation.md#2026-12-11--keep-non-ascii-letters-in-dedup-keys)
+- `2026-12-11` [Report duplicates across project scopes](consolidation-2.md#2026-12-11--report-duplicates-across-project-scopes)
+- `2026-12-11` [Keep non-ASCII letters in dedup keys](consolidation-2.md#2026-12-11--keep-non-ascii-letters-in-dedup-keys)
 - `2026-07-18` [Async batch-extraction infrastructure: separable submit/poll + job ledger (#383 part 1,](consolidation-2.md#2026-07-18--async-batch-extraction-infrastructure-separable-submitpoll--job-ledger-383-part-1)
 - `2026-07-17` [Orphan + age-based staleness sweeps in Consolidate (#263, observability P2)](consolidation-2.md#2026-07-17--orphan--age-based-staleness-sweeps-in-consolidate-263-observability-p2)
 - `2026-07-15` [Rollups: "current state of X" on hub nodes (#198)](consolidation-2.md#2026-07-15--rollups-current-state-of-x-on-hub-nodes-198)
