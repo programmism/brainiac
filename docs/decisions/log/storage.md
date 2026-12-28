@@ -1,6 +1,6 @@
 # Decision log — Storage & scale
 
-Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
 ### 2026-12-25 — The backup sidecar keeps wall-clock time, not VM time (#497)
 

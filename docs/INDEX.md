@@ -4,7 +4,7 @@ The map for anyone — human or agent — who needs to find the right file fast.
 small on purpose: read the one you need, not the tree.
 
 - **Why the system is the way it is:** [../SYSTEM.md](../SYSTEM.md) (index) → `docs/spec/*`
-- **What was decided and when:** [decisions/log/INDEX.md](decisions/log/INDEX.md)
+- **What was decided and when:** [decisions/log/INDEX.md](decisions/log/INDEX.md) (+ [INDEX-2.md](decisions/log/INDEX-2.md))
 - **Project rules for contributors:** [../CLAUDE.md](../CLAUDE.md)
 
 ## I need to…

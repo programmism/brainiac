@@ -1,6 +1,6 @@
 # Decision log — Retrieval & embeddings (continued)
 
-Part of the [decision log](INDEX.md). See [earlier entries](retrieval.md).
+Part of the [decision log](INDEX-2.md). See [earlier entries](retrieval.md).
 
 ### 2026-12-27 — The golden set can see how the edge budget is divided
 

@@ -1,6 +1,6 @@
 # Decision log — Observability
 
-Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
 ### 2026-12-09 — Hash queries in recall telemetry
 

@@ -1,6 +1,6 @@
 # Decision log — Security & isolation (2/2)
 
-Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
 ### 2026-12-10 — Version audit rows and cover all MCP verbs
 

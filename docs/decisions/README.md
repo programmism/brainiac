@@ -2,7 +2,7 @@
 
 Two kinds of record live here.
 
-- **[log/](log/INDEX.md)** — the dated decision log, one line each in the index, grouped by topic. This is where every shipped change records *why*. Add new entries here.
+- **[log/](log/INDEX.md)** — the dated decision log, one line each in the index, grouped by topic. The index is two halves, [INDEX.md](log/INDEX.md) and [INDEX-2.md](log/INDEX-2.md); each names the topics it holds. This is where every shipped change records *why*. Add new entries here.
 - **ADRs (below)** — in-depth write-ups of research spikes, with the options weighed and rejected.
 
 The living design is the spec: [../../SYSTEM.md](../../SYSTEM.md) → [../spec/](../spec/).
