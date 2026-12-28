@@ -6,8 +6,9 @@ Part of the [decision log](INDEX-2.md). See [earlier entries](retrieval.md).
 
 The recall budgets counted entities, relationships and passages. None of them bounded what actually
 arrives: the size of each thing is free to grow, and on a corpus in regular use the measured bundle
-grew by about half in a fortnight while the counts stood still. The entity budget was never the
-binding one, so it held nothing.
+climbs while every count stands still. The entity budget is rarely the binding one, so it held nothing.
+The value chosen holds the ceiling rather than reshaping ordinary answers; `recall_log.bundle_bytes`
+is the thing to read before moving it.
 
 `MaxRecallBytes` now caps the answer in the unit `recall_log` already measures — the JSON encoding of
 the bundle. Any other unit would leave the log unable to confirm the cap works. It lives in the core
@@ -19,7 +20,13 @@ to lose: a neighbour hint is a distance rather than a reason somebody wrote down
 supporting evidence and already budgeted, a passage is often the answer, and an entity is what was
 asked about. The first passage and the first entity always survive, so an answer that found something
 never comes back empty. No text is cut mid-item: an item large enough to blow the cap by itself is a
-data problem, and the largest entity summary measured is two orders of magnitude below it.
+data problem, and the trim says so rather than hiding it.
+
+Relationships come off the tail on purpose. `collectEdges` deals every entity its reserved relationship
+in a first pass, so the tail holds depth above the reserve and the cut cannot leave an admitted entity
+looking as though it has none — the exact loss #73 was written to stop. The per-entity counts are
+computed while that budget is divided, before this trim, so they are recomputed from what survived:
+the help page promises those counts are true.
 
 `bytes_truncated` is a different fact from `edges_truncated` and can be true beside it, so both are
 reported. It is also set when the bundle is still over and nothing more may be cut — the case a reader

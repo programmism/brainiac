@@ -22,8 +22,10 @@ const (
 	// MaxRecallBytes bounds the answer itself, in the unit the read log
 	// measures: the JSON encoding of the bundle. The budgets above count
 	// things, and counting bounds nothing when each thing is free to grow —
-	// measured bundles grew by half in a fortnight while the counts stood
-	// still, because the entity budget was never the binding one (#513).
+	// a bundle's measured size can climb while every count stands still,
+	// because the entity budget is rarely the binding one. The value holds the
+	// ceiling rather than reshaping ordinary answers: read the log's
+	// bundle_bytes before moving it (#513).
 	MaxRecallBytes = 64 << 10
 )
 

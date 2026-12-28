@@ -17,9 +17,14 @@ import "encoding/json"
 // passage and the first entity always survive, so an answer that found
 // something never comes back empty.
 //
+// Relationships are safe to take from the tail: collectEdges puts every
+// entity's reserved relationship in the first pass, so the tail holds depth
+// above the reserve and the cut cannot leave an admitted entity looking as
+// though it has none (#73).
+//
 // No text is cut mid-item. An item large enough to blow this budget on its own
-// is a data problem rather than a bundle problem, and nothing in a working
-// corpus comes within two orders of magnitude of it.
+// is a data problem rather than a bundle problem, and the trim says so instead
+// of hiding it: the flag is set even when nothing more may go.
 func trimToByteBudget(res *RecallResult) {
 	if res == nil || bundleBytes(res) <= MaxRecallBytes {
 		return
@@ -41,7 +46,34 @@ func trimToByteBudget(res *RecallResult) {
 			}
 		}
 		if bundleBytes(res) <= MaxRecallBytes {
-			return
+			break
+		}
+	}
+	retallyEdges(res)
+}
+
+// retallyEdges brings each entity's relationship counts back in line with the
+// relationships still in the bundle. They are computed while the edge budget is
+// divided, before this trim, so without this an entity would report shown
+// relationships that are no longer there — and the help page promises those
+// counts are true. The fan-out each entity was found to have does not change,
+// so what moves from shown to omitted is exactly what the cut took.
+func retallyEdges(res *RecallResult) {
+	shown := make(map[string]int, len(res.Nodes))
+	for _, e := range res.Edges {
+		shown[e.Edge.FromID]++
+		if e.Edge.ToID != e.Edge.FromID {
+			shown[e.Edge.ToID]++
+		}
+	}
+	for i := range res.Nodes {
+		n := &res.Nodes[i]
+		found := n.EdgesShown + n.EdgesOmitted
+		n.EdgesShown = shown[n.ID]
+		n.EdgesOmitted = 0
+		if found > n.EdgesShown {
+			n.EdgesOmitted = found - n.EdgesShown
+			res.EdgesTruncated = true
 		}
 	}
 }

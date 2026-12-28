@@ -147,3 +147,64 @@ func TestRecallItselfAppliesTheByteBudget(t *testing.T) {
 		t.Error("the answer came back with no entity at all")
 	}
 }
+
+// A byte cut that takes relationships must leave the per-entity counts true,
+// and must not undo the budget division: no entity may be stripped while
+// another keeps depth.
+func TestTheCutKeepsThePerEntityCountsHonest(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	names := []string{"Alfa", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"}
+	for _, name := range names {
+		if _, err := c.Remember(ctx, RememberInput{CanonicalName: name, Type: "service", Summary: "s"}); err != nil {
+			t.Fatalf("remember %s: %v", name, err)
+		}
+	}
+	// Fat reasons, so the relationships alone carry the bundle past the cap.
+	why := strings.Repeat("because ", 600)
+	for _, from := range names {
+		for i := 0; i < 8; i++ {
+			to := from + "-target-" + string(rune('a'+i))
+			if _, err := c.Link(ctx, LinkInput{From: from, Type: "depends_on", To: to, Why: why}); err != nil {
+				t.Fatalf("link: %v", err)
+			}
+		}
+	}
+
+	res, err := c.Recall(ctx, strings.Join(names, " "), "")
+	if err != nil {
+		t.Fatalf("recall: %v", err)
+	}
+	if !res.BytesTruncated {
+		t.Fatalf("the fixture did not reach the budget (%d bytes)", bundleBytes(res))
+	}
+
+	shown := map[string]int{}
+	for _, e := range res.Edges {
+		shown[e.Edge.FromID]++
+		if e.Edge.ToID != e.Edge.FromID {
+			shown[e.Edge.ToID]++
+		}
+	}
+	admittedWithEdges := 0
+	for _, n := range res.Nodes {
+		if n.EdgesShown != shown[n.ID] {
+			t.Errorf("%s claims %d relationships shown; %d are in the bundle",
+				n.CanonicalName, n.EdgesShown, shown[n.ID])
+		}
+		if n.EdgesShown > 0 {
+			admittedWithEdges++
+		}
+	}
+	// Every admitted entity here has eight relationships, so after a cut that
+	// kept any of them, none may have been left looking empty.
+	if admittedWithEdges != len(res.Nodes) {
+		t.Errorf("%d of %d admitted entities came back with no relationships, though all of them have some",
+			len(res.Nodes)-admittedWithEdges, len(res.Nodes))
+	}
+	if !res.EdgesTruncated {
+		t.Error("relationships were left out and the bundle does not say so")
+	}
+}
