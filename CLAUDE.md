@@ -13,7 +13,8 @@ line usually tells you whether you need the entry at all.
 the owning `docs/spec/` file and append a decision entry:
 
 - `### YYYY-MM-DD — Title (#issue)` at the top of the matching topic file in `docs/decisions/log/`,
-- plus its one line in [docs/decisions/log/INDEX.md](docs/decisions/log/INDEX.md).
+- plus its one line in the index — [INDEX.md](docs/decisions/log/INDEX.md) for the first four topics,
+  [INDEX-2.md](docs/decisions/log/INDEX-2.md) for the rest; each names which it holds.
 
 If the change alters what a user sees or does, the in-app help changes with it:
 `internal/webui/static/help/*.html`, same PR. Tests pin the budget numbers, the half-lives and the

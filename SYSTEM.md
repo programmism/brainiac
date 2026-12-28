@@ -23,7 +23,7 @@ Section numbers (§) are stable and cited from code comments.
 | §7 | [spec/plugins-and-ingestion.md](docs/spec/plugins-and-ingestion.md) | You add or change a connector, extractor, selector, embedder, or the ingest pipeline. |
 | §8 | [spec/consolidation.md](docs/spec/consolidation.md) | You work on dedup proposals, conflicts, staleness, or the review queue. |
 | §9 | [spec/health-and-scale.md](docs/spec/health-and-scale.md) | You work on metrics, capacity, or retrieval-quality evaluation. |
-| §10 | [decisions/log/INDEX.md](docs/decisions/log/INDEX.md) | You want the history: every dated decision, by topic. |
+| §10 | [decisions/log/INDEX.md](docs/decisions/log/INDEX.md) (+ [INDEX-2.md](docs/decisions/log/INDEX-2.md)) | You want the history: every dated decision, by topic. |
 | §11–§12 | [spec/limits.md](docs/spec/limits.md) | A dependency is down, or you hit something deliberately undecided. |
 
 ## Everything else
@@ -37,5 +37,5 @@ Section numbers (§) are stable and cited from code comments.
 
 - Edit the section file that owns the subject; keep each under 250 lines.
 - Record the decision: append `### YYYY-MM-DD — Title (#issue)` to the matching topic file in
-  [docs/decisions/log/](docs/decisions/log/INDEX.md) and add its line to that index.
+  [docs/decisions/log/](docs/decisions/log/INDEX.md) and add its line to the index half that holds the topic.
 - Don't restate a section in another file — link to it.

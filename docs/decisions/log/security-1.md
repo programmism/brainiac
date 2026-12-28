@@ -1,6 +1,6 @@
 # Decision log — Security & isolation (1/2)
 
-Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
 ### 2026-07-18 — Encryption key rotation (#403 part 2, security P2)
 

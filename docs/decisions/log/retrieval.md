@@ -1,6 +1,6 @@
 # Decision log — Retrieval & embeddings
 
-Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
+Part of the [decision log](INDEX-2.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
 ### 2026-12-11 — Fuse node retrieval by reciprocal rank
 
