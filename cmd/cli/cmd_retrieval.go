@@ -85,6 +85,9 @@ func recallCmd() *cobra.Command {
 			if res.EdgesTruncated {
 				fmt.Fprintln(out, "(the edge budget was spent; entities below say what was left out)")
 			}
+			if res.BytesTruncated {
+				fmt.Fprintln(out, "(the answer was too large; the lowest-ranked items were dropped to fit)")
+			}
 			fmt.Fprintln(out, "nodes:")
 			for _, n := range res.Nodes {
 				fmt.Fprintf(out, "  %s", n.CanonicalName)

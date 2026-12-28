@@ -45,4 +45,8 @@ type recallOut struct {
 	// EdgesTruncated says the edge budget bound this answer: at least one
 	// entity above has relationships that did not fit.
 	EdgesTruncated bool `json:"edges_truncated,omitempty" jsonschema:"true when the edge budget left relationships out; per-entity counts say which"`
+	// BytesTruncated says the byte budget bound this answer: whole items were
+	// dropped from the bottom of the rank order to fit. A different fact from
+	// EdgesTruncated, and both can be true at once.
+	BytesTruncated bool `json:"bytes_truncated,omitempty" jsonschema:"true when the answer was too large and the lowest-ranked items were dropped to fit"`
 }

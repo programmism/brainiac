@@ -38,6 +38,7 @@ func TestHelpStatesTheRecallBudget(t *testing.T) {
 		{"the passage default", fmt.Sprintf("<td>%d by default</td>", DefaultRecallChunks)},
 		{"the per-entity fetch limit", fmt.Sprintf("the %d relationships an answer looks at", maxEdgesPerNode)},
 		{"the whole-entity fetch limit", fmt.Sprintf("up to %d of them", maxEdgesPerNode)},
+		{"the byte budget", fmt.Sprintf("<td>%d KB at most</td>", MaxRecallBytes/1024)},
 	} {
 		if !strings.Contains(text, want.phrase) {
 			t.Errorf("%s: %s is no longer stated as %q — update the help in this PR", name, want.claim, want.phrase)

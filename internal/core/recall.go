@@ -18,6 +18,13 @@ const (
 	minMentionLen       = 2  // ignore name/alias mentions shorter than this many alphanumeric chars
 	maxEdgesPerNode     = 50 // bound hub-node fan-out (#73)
 	maxRecallEdges      = 40 // cap the evidence bundle size (#73); collectEdges shares it out among the admitted nodes
+
+	// MaxRecallBytes bounds the answer itself, in the unit the read log
+	// measures: the JSON encoding of the bundle. The budgets above count
+	// things, and counting bounds nothing when each thing is free to grow —
+	// measured bundles grew by half in a fortnight while the counts stood
+	// still, because the entity budget was never the binding one (#513).
+	MaxRecallBytes = 64 << 10
 )
 
 // Node-relevance defaults for the vector candidate lists. The absolute limit
@@ -67,7 +74,11 @@ type RecallResult struct {
 	ScopeFallback bool   `json:"scope_fallback"`
 	// EdgesTruncated reports that the edge budget bound this answer: at least
 	// one admitted entity has relationships that did not fit.
-	EdgesTruncated       bool `json:"edges_truncated"`
+	EdgesTruncated bool `json:"edges_truncated"`
+	// BytesTruncated reports that the byte budget bound this answer: whole
+	// items were dropped from the bottom of the rank order to fit. A different
+	// fact from EdgesTruncated, and both can be true at once.
+	BytesTruncated       bool `json:"bytes_truncated"`
 	bestChunkDistance    *float64
 	bestNameDistance     *float64
 	bestSummaryDistance  *float64
@@ -171,9 +182,13 @@ func (c *Core) recall(ctx context.Context, query, project string, chunkLimit int
 
 	// A scoped query that surfaced only global results is a silent fallback: the
 	// project had no matching content, so what came back isn't the project's (#143).
+	// Computed before the byte trim: the flag reports where the matches came
+	// from, which is a fact about retrieval, not about what fit in the answer.
 	if project != "" {
 		res.ScopeFallback = onlyGlobal(res)
 	}
+
+	trimToByteBudget(res)
 	return res, nil
 }
 

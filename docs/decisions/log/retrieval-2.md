@@ -2,6 +2,38 @@
 
 Part of the [decision log](INDEX-2.md). See [earlier entries](retrieval.md).
 
+### 2026-12-28 — The answer is budgeted in bytes, because counting things bounds nothing
+
+The recall budgets counted entities, relationships and passages. None of them bounded what actually
+arrives: the size of each thing is free to grow, and on a corpus in regular use the measured bundle
+grew by about half in a fortnight while the counts stood still. The entity budget was never the
+binding one, so it held nothing.
+
+`MaxRecallBytes` now caps the answer in the unit `recall_log` already measures — the JSON encoding of
+the bundle. Any other unit would leave the log unable to confirm the cap works. It lives in the core
+beside the other budgets, because every adapter answers from the same bundle and a cap in a client
+would bind only that client.
+
+Whole items go, from the bottom of the ranking, in a stated order of what the answer can least afford
+to lose: a neighbour hint is a distance rather than a reason somebody wrote down, a relationship is
+supporting evidence and already budgeted, a passage is often the answer, and an entity is what was
+asked about. The first passage and the first entity always survive, so an answer that found something
+never comes back empty. No text is cut mid-item: an item large enough to blow the cap by itself is a
+data problem, and the largest entity summary measured is two orders of magnitude below it.
+
+`bytes_truncated` is a different fact from `edges_truncated` and can be true beside it, so both are
+reported. It is also set when the bundle is still over and nothing more may be cut — the case a reader
+most needs told, and the one a first version of the flag missed until a test asked for it.
+
+The trim runs after `scope_fallback` is computed: that flag reports where the matches came from, which
+is a fact about retrieval rather than about what fit.
+
+Pinned by tests that build bundles fat enough to hit the cap, which no real corpus does by accident,
+and by one that goes through `Recall` itself — a guard on the function alone keeps passing after the
+call is removed, which is exactly how a guard goes quiet. Proved by breaking both. The golden set is
+unchanged before and after: its entities are small, so the cap never binds, which is the evidence that
+normal answers are untouched rather than evidence the cap works. (#513)
+
 ### 2026-12-28 — The eval stand is written down, with its own ports and its own project
 
 The edge-budget change shipped without an end-to-end run and was measured afterwards, because nothing

@@ -40,7 +40,16 @@ it is capped:</p>
   <tr><td>entities</td><td>8 at most</td></tr>
   <tr><td>relationships</td><td>40 at most, across the whole answer</td></tr>
   <tr><td>passages</td><td>8 by default</td></tr>
+  <tr><td>the answer itself</td><td>64 KB at most</td></tr>
 </table>
+
+<p>The first three count things, and counting bounds nothing while each thing
+is free to grow: the measured size of an answer can rise by half in a fortnight
+with the counts standing still. So the answer is held to a size as well. When
+it is over, whole items go from the bottom of the ranking — the neighbour
+hints first, then relationships, then passages, then entities — and the first
+passage and the first entity always survive, so an answer that found something
+never comes back empty. No text is cut mid-item.</p>
 
 <p>Those 40 relationships are shared out rather than handed to whoever is
 ranked first: every admitted entity is dealt one before the rest go by rank.
@@ -51,7 +60,8 @@ as though they had no relationships at all.</p>
 entity reports how many of its relationships are shown and how many were left
 out, and a <code>+</code> on that number means "at least this many, possibly
 more" — the count stopped at the 50 relationships an answer looks at per
-entity. Nothing is silently dropped.</p>
+entity. A size cut says so too, and separately: the two are different facts and
+an answer can carry both. Nothing is silently dropped.</p>
 
 <h4>get_node — one entity, in full</h4>
 
