@@ -2,6 +2,33 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — A half-life says what the claim means, not that the type exists
+
+Almost every relationship aged at the same rate. `HalfLife` falls back to the 180-day observation, so
+a declared `depends_on` and an undeclared `supersedes` were indistinguishable to the review queue, and
+the per-type decay shipped in #363 was decay by one type.
+
+The registry now classifies the types the memory is actually written with, by what the claim means. A
+record of something that happened — one thing replaced another, an investigation found this — does not
+drift, and ages like a decision; so does a rule somebody decided (`constrains` and its kin). What is
+built from what (`implements`, `extends`, `refines`) is structure. How a system behaves now stays an
+observation, the default that needs no entry — `depends_on` included, where the old behaviour was
+already right.
+
+Three consequences, stated rather than left to be found. The registry is now **wider than the list the
+tools suggest**: what the system knows about a type it has seen is not what it recommends a writer
+use, so the schema says "Suggested types" and its guard checks that direction only. The new entries
+declare **no inverse** — that is a second statement about meaning, and reading one off usage would put
+words in the writer's mouth; the well-formedness test now allows an empty inverse and instead requires
+a half-life, which is what an entry is for. And a declared type is **many-valued**, so a hub that
+repeats it leaves the split candidates (#480) — correct for all of these, and pinned by a test.
+
+A vague type (`related_to`) stays undeclared on purpose: nothing has been said about what it claims.
+The edges a reserved verb writes get a half-life of their own, because the verb must stay out of the
+registry while its edges still age. The help page named types by hand; its guard now reads each one
+out of the registry, proved by breaking it both ways. No migration — the registry is read at query
+time. (#510)
+
 ### 2026-12-28 — A move is its own verb, and it may reach the global pool
 
 An entity filed under the wrong project had to be corrected with a hand-written `UPDATE` against the
@@ -206,24 +233,3 @@ A neighbour stays inside its node's identity scope, the rule the semantic merge 
 inside the caller's wall, so a hint cannot name a node the caller is not allowed to see. A node with no
 summary embedding has no neighbours and is nobody's. Nothing here writes an edge: a neighbour is a
 number, an edge is somebody's reason, and the two are never mixed.
-
-### 2026-12-16 — A conflict needs an arity or an assertion
-
-Pairing every repeated source and type with two targets treated an ordinary fan-out as a
-contradiction, and most of what the queue offered was not one. Conflict detection now has two
-sources, both narrow.
-
-A **one-target** conflict pairs current edges only for relationship types the registry declares to
-hold one target per source. For a many-target type, two targets are two facts, so nothing is paired.
-An undeclared type is never paired either: without a declaration there is no way to tell the two
-apart. The query folds spellings through the registry, so edges written with different spellings of
-one type still pair while the stored string is left alone.
-
-An **asserted** conflict is an edge whose own type says the ends disagree (`contradicts`, `corrects`).
-It describes a single edge, so it carries no second target or edge id, and it leads the queue: a
-statement outranks an inference. Each row now carries the reason it was surfaced.
-
-Split candidates keep their existing rule and are still proposed from any repeated type — a node with
-one type aimed at several targets may still conflate two entities, whatever the type's arity. Their
-ranking no longer borrows the conflict tally, which would now be zero for nearly all of them; each
-candidate carries its own pair count instead.

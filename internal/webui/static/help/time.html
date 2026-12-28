@@ -12,10 +12,14 @@ front of a human.</p>
 on how old the row is. A decision is not an observation:</p>
 
 <table>
-  <tr><td>decisions</td><td>2 years — <code>chose</code>, <code>rejected</code>, <code>caused_by</code>, <code>contradicts</code>: a decision stands until something replaces it, and a replacement gets recorded, not aged into</td></tr>
-  <tr><td>structure</td><td>1 year — <code>owns</code>, <code>part_of</code>, <code>instance_of</code>: what belongs to what changes slowly, and usually gets written down</td></tr>
-  <tr><td>observations</td><td>180 days — <code>depends_on</code>, <code>writes_to</code> and everything not yet classified: how a system behaves today</td></tr>
+  <tr><td>decisions</td><td>2 years — <code>chose</code>, <code>rejected</code>, <code>caused_by</code>, <code>contradicts</code>, <code>constrains</code>, <code>has_finding</code>, <code>supersedes</code>: a decision stands until something replaces it, and a record of what happened does not drift at all</td></tr>
+  <tr><td>structure</td><td>1 year — <code>owns</code>, <code>part_of</code>, <code>instance_of</code>, <code>implements</code>, <code>extends</code>: what belongs to what, and what is built from what, changes slowly and gets written down</td></tr>
+  <tr><td>observations</td><td>180 days — <code>depends_on</code>, <code>writes_to</code> and everything not classified: how a system behaves today</td></tr>
 </table>
+
+<p>A vague relationship — <code>related_to</code> and its kind — is left
+unclassified on purpose. Nothing has been said about what it claims, so nothing
+can be said about how long it holds, and 180 days is the honest answer.</p>
 
 <p>Below half freshness a relationship joins the review queue, least fresh
 first. That is a prompt to look, not a verdict: nothing is retired by a clock.</p>
