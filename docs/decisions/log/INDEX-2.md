@@ -24,6 +24,7 @@ Observability · Retrieval & embeddings · Security & isolation · Storage & sca
 
 ## Retrieval & embeddings
 
+- `2026-12-28` [The eval stand is written down, with its own ports and its own project](retrieval-2.md#2026-12-28--the-eval-stand-is-written-down-with-its-own-ports-and-its-own-project)
 - `2026-12-27` [The golden set can see how the edge budget is divided](retrieval-2.md#2026-12-27--the-golden-set-can-see-how-the-edge-budget-is-divided)
 - `2026-12-27` [The edge budget is shared out, not handed to whoever asks first](retrieval-2.md#2026-12-27--the-edge-budget-is-shared-out-not-handed-to-whoever-asks-first)
 - `2026-12-17` [A project's recall stays inside its project](retrieval-2.md#2026-12-17--a-projects-recall-stays-inside-its-project)

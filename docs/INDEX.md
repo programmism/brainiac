@@ -16,7 +16,7 @@ small on purpose: read the one you need, not the tree.
 | Change the **in-app help** (or any behaviour a user sees) | `internal/webui/static/help/` · [spec/architecture.md](spec/architecture.md) |
 | Add or change a **REST endpoint** | `internal/server` · `cmd/http` |
 | Add or change a **CLI command** | `cmd/cli` |
-| Change **retrieval** (search, recall, ranking) | [spec/data-and-operations.md](spec/data-and-operations.md) · `internal/core/{search,recall}.go` |
+| Change **retrieval** (search, recall, ranking) | [spec/data-and-operations.md](spec/data-and-operations.md) · `internal/core/{search,recall}.go` — then measure it: [eval.md](eval.md) |
 | Change **chunking or selection** | `internal/chunk` · `internal/plugins/density` |
 | Change the **schema** | `internal/store/migrations/` (forward-only) · `internal/store` |
 | Work on **dedup / conflicts / review queue** | [spec/consolidation.md](spec/consolidation.md) · `internal/core/{consolidate,extract,lifecycle}.go` |

@@ -2,6 +2,26 @@
 
 Part of the [decision log](INDEX-2.md). See [earlier entries](retrieval.md).
 
+### 2026-12-28 — The eval stand is written down, with its own ports and its own project
+
+The edge-budget change shipped without an end-to-end run and was measured afterwards, because nothing
+in the repo said how to run the golden set on a laptop. The recipe existed only in one session's
+history.
+
+[docs/eval.md](../../eval.md) now holds it, with `docker-compose.eval.yml` publishing Postgres on
+55433 and Ollama on 11435. Both the override and `-p brainiac-eval` are required every time, and the
+doc says why in the one sentence that matters: the default compose project on a developer machine is
+the live stack, and the MCP server runs inside its `app` container, so seeding it would write into the
+real memory and tearing it down would take that memory with it. The CI workflow does use the default
+project — correctly, on a throwaway runner — so its comment now tells a reader not to copy it.
+
+Two readings are written down because both have been misread. `empty bundles: 0/53` is the expected
+state today, not a regression: the memory does not yet answer "I don't know", so every negative prints
+a miss. And a before/after comparison does not reseed — rebuild the binary and run `eval` against the
+same database, and the corpus, its vectors and the graph are identical, so the difference is the rule
+and nothing else. The recipe was re-run end to end while writing this and reproduced #500's figures
+exactly: recall@5 100%, 22/22 nodes, 16/19 edges, 0/53 empty. (#506)
+
 ### 2026-12-27 — The golden set can see how the edge budget is divided
 
 The change that shares out the edge budget shipped with no end-to-end guard, and the reason was
