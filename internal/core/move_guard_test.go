@@ -27,10 +27,13 @@ func TestMoveRefusesWhenTheNameIsTaken(t *testing.T) {
 	if err == nil {
 		t.Fatal("moving onto a taken name must refuse")
 	}
-	// The refusal must not send the reader to merge, which refuses project to
-	// project itself (#474).
-	if msg := err.Error(); strings.Contains(msg, "merge") {
-		t.Fatalf("refusal must not point at merge: %q", msg)
+	// A bare "use merge" would be a dead end: a merge refuses project to project
+	// (#474). The refusal has to name the route that works — through the global
+	// pool — so it must mention both the pool and the merge, in that order.
+	msg := err.Error()
+	viaGlobal, viaMerge := strings.Index(msg, "global pool"), strings.Index(msg, "merge")
+	if viaGlobal < 0 || viaMerge < 0 || viaMerge < viaGlobal {
+		t.Fatalf("refusal must route through the global pool before the merge: %q", msg)
 	}
 	if got := scopeOf(t, c, a.Node.ID); got != "project=A" {
 		t.Fatalf("refused move must not change the scope, got %q", got)
@@ -168,5 +171,66 @@ func TestMoveOfAHistoricalNodeDoesNotCollide(t *testing.T) {
 	}
 	if got := scopeOf(t, c, old.Node.ID); got != "project=B" {
 		t.Fatalf("scope after move = %q", got)
+	}
+}
+
+// The state the incident actually left behind: the failed link already made a
+// stub in the neighbour's project, so the name is taken and a merge cannot cross
+// two projects (#474). The way out is three steps, and the refusal names it.
+func TestMoveOutOfTheStubDeadlock(t *testing.T) {
+	c, pool := newTestCore(t)
+	defer pool.Close()
+	ctx := context.Background()
+
+	orphan, err := c.Remember(ctx, RememberInput{CanonicalName: "Rate Cache", Type: "datastore",
+		Summary: "caches rates", Discriminators: map[string]string{"project": "A"}})
+	if err != nil {
+		t.Fatalf("seed orphan: %v", err)
+	}
+	if _, err := c.Remember(ctx, RememberInput{CanonicalName: "Pricer", Type: "service",
+		Discriminators: map[string]string{"project": "B"}}); err != nil {
+		t.Fatalf("seed neighbour: %v", err)
+	}
+	// The link that could not reach across leaves a stub in B.
+	if _, err := c.Link(ctx, LinkInput{From: "Pricer", Type: "writes_to", To: "Rate Cache",
+		Why: "the stub the move exists to undo", Discriminators: map[string]string{"project": "B"}}); err != nil {
+		t.Fatalf("seed link: %v", err)
+	}
+	stub, err := store.GetNodeByCanonicalNameScoped(ctx, c.pool, "Rate Cache", "project=B")
+	if err != nil || stub == nil {
+		t.Fatalf("expected a stub in B: %v", err)
+	}
+
+	// Deadlock: the move refuses because the name is taken...
+	_, err = c.MoveNode(ctx, orphan.Node.ID, MoveTarget{Project: "B"})
+	if err == nil {
+		t.Fatal("the move onto the stub's name must refuse")
+	}
+	if !strings.Contains(err.Error(), "global pool") {
+		t.Fatalf("the refusal must name the way out, got %q", err)
+	}
+	// ...and the merge refuses because it would cross two projects.
+	if err := c.ApplyMerge(ctx, orphan.Node.ID, stub.ID); err == nil {
+		t.Fatal("a merge between two projects must refuse")
+	}
+
+	// The three steps the refusal describes.
+	mustMove(t, c, orphan.Node.ID, MoveTarget{Global: true})
+	if err := c.ApplyMerge(ctx, orphan.Node.ID, stub.ID); err != nil {
+		t.Fatalf("merging the stub into the global survivor: %v", err)
+	}
+	mustMove(t, c, orphan.Node.ID, MoveTarget{Project: "B"})
+
+	// One entity in B, carrying the stub's relationship.
+	all, err := store.FindCurrentNodesByName(ctx, c.pool, "Rate Cache", nil, store.NoWall())
+	if err != nil {
+		t.Fatalf("lookup: %v", err)
+	}
+	if len(all) != 1 || all[0].ID != orphan.Node.ID || all[0].Discriminators["project"] != "B" {
+		t.Fatalf("expected one Rate Cache in B, got %+v", all)
+	}
+	edges, err := store.EdgesForNode(ctx, c.pool, orphan.Node.ID, false, 10, store.NoWall())
+	if err != nil || len(edges) != 1 {
+		t.Fatalf("the repaired entity should carry the edge, got %d (%v)", len(edges), err)
 	}
 }

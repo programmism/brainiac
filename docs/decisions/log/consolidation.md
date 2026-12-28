@@ -24,10 +24,19 @@ naming another verb: a move relocates one entity, it never folds two. Both verbs
 write, so that refusal cannot drift apart from `disambiguate`'s. A historical node is exempt — identity
 uniqueness covers current rows only (0010), and the past version belongs beside the current one.
 
-Two numbers come back, because nothing else would say: how many relationships now cross a project
-boundary (a `link` cannot make one, so each is an edge the move pulled away from its neighbourhood),
-and whether the name also lives elsewhere — the move into the global pool is how two project copies
-with no global side become a pair the cross-scope queue can repair. (#483)
+Saying only that would have left a dead end, which is the state the incident was actually in: the
+failed link had already left a stub in the neighbour's project, so the name was taken and a merge
+could not cross the two projects either. The refusal therefore names the route that works — move this
+one to the global pool, merge them there, then move the survivor on — and a test replays all three
+steps.
+
+Two numbers come back, because nothing else would say: how many relationships now join two different
+named projects (no write produces one, so each is an edge the move pulled away from its
+neighbourhood), and whether the name also lives elsewhere — the move into the global pool is how two
+project copies with no global side become a pair the cross-scope queue can repair. An edge to a global
+entity is not a crossing, and counting it as one was the first version's mistake (#508): a project
+link resolves its endpoint globally when the project has none, and the recall lens admits that edge.
+(#483)
 
 ### 2026-12-17 — The cross-scope section answers to the same decisions
 
@@ -218,31 +227,3 @@ Split candidates keep their existing rule and are still proposed from any repeat
 one type aimed at several targets may still conflate two entities, whatever the type's arity. Their
 ranking no longer borrows the conflict tally, which would now be zero for nearly all of them; each
 candidate carries its own pair count instead.
-
-### 2026-12-16 — One relationship registry, with declared inverses
-
-Conflict detection treats every repeated `from` + `type` with two targets as a contradiction, which is
-only true for relationships that hold one target. Declared the vocabulary in one place in the core:
-each type with its inverse, its arity, and the spelling variants that fold into it. Both directions of
-a pair are listed, because arity is a property of a direction — a holder owns many things, a thing has
-one owner.
-
-The registry is consulted at **read** time only, so `link` keeps storing the type string it was given
-and no stored row is rewritten; this extends the shallow write-time fold of #156 rather than replacing
-it. The vocabulary stays **open** — an undeclared type remains a valid edge, it just carries no inverse
-and is never paired as a contradiction, since without a declaration a second target cannot be told from
-a second fact.
-
-Verbs that name an operation (`supersedes`, `replaces`, `same_as`, `duplicate_of`, `retires`) are
-reserved: they map to the operation that records them and are deliberately absent from the relationship
-set, so the two can never overlap. A test asserts that, and another ties the types named in the MCP tool
-schemas back to the registry so a client cannot grow its own list. This supersedes the non-binding seed
-vocabulary of #156 for relationships; entity types remain a non-binding seed.
-
-### 2026-12-11 — Rank and page the consolidation queue
-
-The seven review sections have different signals, so each uses its own ranking instead of a score
-shared across unlike candidates. Rank the complete candidate lists before taking a page, with stable
-ID tie-breaks. Return full totals and a continuation offset that works even if some sections finish
-early. Remove the rollup query's fixed cap so the tail can be reviewed. The core owns ranking and
-paging, and the WebUI, MCP and CLI keep their existing review actions.

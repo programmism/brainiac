@@ -134,7 +134,7 @@ func moveSummary(res *core.MoveResult) string {
 	}
 	out := fmt.Sprintf("moved %q from %s to %s", res.Node.CanonicalName, core.Where(res.From), core.Where(res.To))
 	if res.CrossingEdges > 0 {
-		out += fmt.Sprintf("; %d relationship(s) now cross a project boundary", res.CrossingEdges)
+		out += fmt.Sprintf("; %d relationship(s) now join two different projects", res.CrossingEdges)
 	}
 	if len(res.SameNameElsewhere) > 0 {
 		out += fmt.Sprintf("; the same name also lives in %d other scope(s)", len(res.SameNameElsewhere))
