@@ -107,6 +107,11 @@ func New(c *core.Core, opts Options) *mcp.Server {
 	}, disambiguateTool(c))
 
 	mcp.AddTool(s, &mcp.Tool{
+		Name:        "move_node",
+		Description: "Move an entity to another project, or into the global pool, when it was saved under the wrong one. Its relationships follow it. Refuses if the target already holds an entity of that name — a move relocates one entity, it never folds two.",
+	}, moveNodeTool(c))
+
+	mcp.AddTool(s, &mcp.Tool{
 		Name:        "add_document",
 		Description: "Store a document's text into the searchable memory (chunked + embedded). Use when you've read content elsewhere — e.g. a Notion page via your own integration, or a web page — and want it searchable/recall-able later. Give a stable source_uri (the page URL) for citation; re-adding the same source_uri updates it.",
 	}, addDocumentTool(c))

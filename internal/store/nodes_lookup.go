@@ -5,7 +5,10 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/pgvector/pgvector-go"
 
@@ -25,7 +28,19 @@ func UpdateNodeScope(ctx context.Context, db DBTX, id string, disc map[string]st
 	}
 	_, err = db.Exec(ctx, `UPDATE nodes SET discriminators = $2::jsonb, scope_key = $3 WHERE id = $1`,
 		id, discJSON, model.ScopeKey(disc))
+	if isUniqueViolation(err) {
+		// A concurrent writer took the target identity between the caller's
+		// collision check and this write; the partial unique index on current
+		// nodes (0010) is what caught it. Report it as the same refusal.
+		return ErrNodeExists
+	}
 	return err
+}
+
+// isUniqueViolation reports whether err is Postgres' unique_violation (23505).
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
 }
 
 // FindNodesByNormalizedName returns current nodes in the given identity scope

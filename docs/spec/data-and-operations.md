@@ -80,6 +80,7 @@ commands — same functions underneath.
 | `link(from, type, to, why, source, author)` | Insert edge with rationale + provenance |
 | `recall(query)` | Hybrid chunk search + graph traversal (incl. `supersedes` history) → chunks and graph with provenance |
 | `supersede(old, new)` | Replacement-not-deletion |
+| `move_node(id, project \| global)` | Relocate one entity to another project; edges follow, Layer 1 only (#483) |
 | `flag_stale(edge)` / `confirm(edge)` | Staleness lifecycle |
 | `propose_merges()` | Dedup candidates for consolidation |
 | `consolidate(options)` | The librarian pass (§8) |
@@ -101,7 +102,9 @@ always, and — on a Layer-1 deployment only — the operator set (`health`, `sy
 `logs`, `consolidate`, `merge`, `split`, `edge_status`), so an agent can diagnose and curate the memory
 it writes into. Under hard isolation those are withheld, as the HTTP API already withholds the same
 writes and `/logs` from a per-token principal. Destructive operations (`erase`, namespace
-delete/handoff, retention sweep) are CLI-only on every deployment.
+delete/handoff, retention sweep) are CLI-only on every deployment. `move_node` is Layer 1 too:
+re-scoping the project axis crosses the isolation wall, which no principal may do even to its own
+entity, so the tool refuses a principal rather than hiding from it.
 
 **Retrieval flow (`recall`):** hybrid chunk search → entity nodes (whole-name and identifier matches and independent
 `name_embedding` and `summary_embedding` neighbor lists, §10) → traverse the admitted entities' edges. Clients cite the provenance
@@ -212,6 +215,7 @@ endpoints. `remember` can replace the fallback summary and its vector while keep
 | Verb | Coverage before schema v2 | Recorded operations |
 |---|---|---|
 | `remember`, `link`, `rollup`, `supersede`, `disambiguate`, `merge`, `split` | Direct entries | Same operation names |
+| `move_node` | None | `move_node`, with the entity and both ends of the move |
 | `capture` | Component writes only | `capture` with the edge ID, plus the component entries |
 | `consolidate` | None | `consolidate`, with target `report` or `refresh` |
 | `edge_status` | None | `confirm`, `flag_stale`, `retire_edge` with the edge ID |

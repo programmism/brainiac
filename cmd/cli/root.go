@@ -54,6 +54,7 @@ func newRootCmd() *cobra.Command {
 		rememberCmd(),
 		linkCmd(),
 		disambiguateCmd(),
+		moveCmd(),
 		supersedeCmd(),
 		importCmd(),
 		consolidateCmd(),

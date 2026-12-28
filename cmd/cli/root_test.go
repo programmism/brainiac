@@ -5,7 +5,7 @@ import "testing"
 func TestCommandTree(t *testing.T) {
 	root := newRootCmd()
 	want := []string{
-		"migrate", "health", "search", "recall", "remember", "link", "disambiguate", "supersede",
+		"migrate", "health", "search", "recall", "remember", "link", "disambiguate", "move", "supersede",
 		"import", "refresh", "consolidate", "merge", "split", "reembed", "cross-scope", "nodes",
 	}
 	have := make(map[string]bool)

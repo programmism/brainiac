@@ -2,6 +2,33 @@
 
 Part of the [decision log](INDEX.md). Newest first. Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-28 — A move is its own verb, and it may reach the global pool
+
+An entity filed under the wrong project had to be corrected with a hand-written `UPDATE` against the
+live database, twice. The issue said nothing else changes `scope_key`; that was wrong. An operator
+could already re-scope the project axis with `disambiguate`, which is why the gap is not a missing
+write but four smaller things: it cannot reach the global pool at all (`disambiguate` only adds axes,
+and an empty value is rejected), nobody looking for "move this" finds a verb about conflated entities,
+its refusal points at `merge`, which refuses project to project itself (#474), and nothing reports what
+the move left behind.
+
+`move_node` (MCP, `kb move`) names the operation. The target is either a project or the global pool and
+must be said outright, because an omitted argument and an empty one decode the same, and the silent
+reading of that mistake publishes an entity to every project. Relationships follow — they hold the
+entity by id. Other axes (`env=prod`) survive: they say what the entity is, not where it is filed.
+Layer 1 only, like the wall it crosses: a principal may not re-scope the project axis even on its own
+node (#265).
+
+It refuses when a current entity of that name is already there, and the refusal says why rather than
+naming another verb: a move relocates one entity, it never folds two. Both verbs now share one scope
+write, so that refusal cannot drift apart from `disambiguate`'s. A historical node is exempt — identity
+uniqueness covers current rows only (0010), and the past version belongs beside the current one.
+
+Two numbers come back, because nothing else would say: how many relationships now cross a project
+boundary (a `link` cannot make one, so each is an edge the move pulled away from its neighbourhood),
+and whether the name also lives elsewhere — the move into the global pool is how two project copies
+with no global side become a pair the cross-scope queue can repair. (#483)
+
 ### 2026-12-17 — The cross-scope section answers to the same decisions
 
 `cross_scope_queue` dropped the pairs recorded in `reviewed_pairs` from the day it was written. The
@@ -219,20 +246,3 @@ shared across unlike candidates. Rank the complete candidate lists before taking
 ID tie-breaks. Return full totals and a continuation offset that works even if some sections finish
 early. Remove the rollup query's fixed cap so the tail can be reviewed. The core owns ranking and
 paging, and the WebUI, MCP and CLI keep their existing review actions.
-
-### 2026-12-11 — Report duplicates across project scopes
-
-Consolidate reports `cross-scope` groups when current nodes share a non-empty normalized name and
-the same discriminators apart from `project`. This surfaces facts saved globally and in a project,
-and the same name saved in separate projects. Each finding carries the nodes' scopes for review.
-Merge proposals retain their single-scope rule from #118. Project identity and recall visibility
-remain independent of these findings. The report section is available to unwalled callers.
-
-### 2026-12-11 — Keep non-ASCII letters in dedup keys
-
-ASCII-only keys collapsed unrelated Cyrillic names to the same empty string. The normalized-name
-checks in `remember` and `consolidate` use PostgreSQL's locale-aware `[:alnum:]` class. Go's batch
-resolver keeps Unicode letters and digits, and both paths skip empty keys. MCP `remember` exposes
-candidate node IDs so a reviewer can pass them to `merge` directly. Use `supersede` for replacements
-so the operation records the relationship and retires the replaced node together.
-

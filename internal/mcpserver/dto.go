@@ -184,6 +184,19 @@ type disambiguateIn struct {
 	Project        string            `json:"project,omitempty" jsonschema:"project axis to add"`
 	Discriminators map[string]string `json:"discriminators,omitempty" jsonschema:"identity axes to add, e.g. {\"env\":\"prod\"}; keys/values must not contain ';' or '='"`
 }
+type moveNodeIn struct {
+	NodeID    string `json:"node_id" jsonschema:"id of the entity to move"`
+	ToProject string `json:"to_project,omitempty" jsonschema:"project to move it to; give this or to_global, never both"`
+	ToGlobal  bool   `json:"to_global,omitempty" jsonschema:"true to move it into the global pool shared by every project"`
+}
+type moveNodeOut struct {
+	NodeID            string   `json:"node_id"`
+	ScopeKey          string   `json:"scope_key"`
+	Moved             bool     `json:"moved"`
+	CrossingEdges     int      `json:"crossing_edges"`
+	SameNameElsewhere []string `json:"same_name_elsewhere,omitempty"`
+}
+
 type disambiguateOut struct {
 	NodeID   string `json:"node_id"`
 	ScopeKey string `json:"scope_key"`
