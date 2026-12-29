@@ -3,6 +3,20 @@
 Part of the [decision log](INDEX-2.md). Newest first. See [earlier entries](storage-2.md).
 Spec: [../../../SYSTEM.md](../../../SYSTEM.md).
 
+### 2026-12-29 — One directory, one rotation (#525)
+
+The retention line from #523 used `find /backups`, which recurses; the line it replaced was a plain
+glob and did not. A stand's `backups/` holds a `pre-update/` directory of snapshots taken before an
+upgrade — deliberate archives, not rotation. Recursing put them inside the retention budget, so fewer
+recent dumps were kept than promised. Worse, `sort -r` compares whole paths, so `pre-update/...` ranks
+above `backups/...` whatever the dates: the archives were treated as newest and protected, and a real
+rotating dump was cut in their place. Checked on a copy of that shape: unbounded, the prune takes two
+rotating dumps and keeps both archives; bounded, it takes exactly the oldest rotating dump. All three
+finds are bounded now, the age check and healthcheck included, so nothing below the directory can
+suppress a dump or hold the check green, and with one prefix on every path, sorting by path is sorting
+by timestamp again. Widening what a rule manages is a change of meaning even when the command looks
+equivalent.
+
 ### 2026-12-28 — The reason is required by the core, not by one door
 
 Every edge carries why + provenance + author; that triple is what makes this a memory of decisions
@@ -225,26 +239,3 @@ vector indexes after big re-embeds, watching `brainiac_vector_index_bytes` vs th
 **PITR** — `wal_level`/`archive_mode`/`archive_command` + `pg_basebackup` for point-in-time recovery beyond
 the daily `pg_dump`. The **pool-sizing** and **PgBouncer** knobs from #232 were documented with #253
 (managed-postgres.md, `pool_max_conns` in the DSN). Docs only.
-
-### 2026-07-15 — Per-namespace storage quotas (#186, part of #120)
-
-A principal's namespace can cap
-its row counts: `max_nodes` / `max_chunks` on the principal (0 = unlimited). Enforced in the core at write
-time against the live count — `checkNodeQuota` before a *new* node in remember/link (so a link between two
-existing nodes at cap still succeeds, only new endpoints count), `checkChunkQuota` in ingest *after* the
-stale-chunk delete (a re-ingest that replaces content isn't wrongly rejected). Over-cap writes return
-`ErrQuotaExceeded`. No principal or a 0 cap = unlimited (Layer 1 unchanged). **Rate limiting** (requests/s)
-is deliberately out of scope here — it belongs at the proxy/middleware layer, orthogonal to the storage
-quota; #186 covers the row-count half. DB-gated tests in `internal/core/quota_test.go`.
-
-### 2026-07-15 — Migration numbering convention: next number = highest existing prefix + 1; never
-
-reuse a prefix.** `0006_node_summary.sql` shipped alongside the pre-existing `0006_proposed_status.sql`
-— two `0006_*` files. It *runs* (Migrate keys `schema_migrations` by full filename, and the two alter
-independent objects), but a reused number is confusing and, worse, **unrenamable after shipping**: on
-any DB that already recorded the file, renaming it makes Migrate re-run its `ADD COLUMN` and fail
-"already exists". Concrete bite: a DB that had applied a superseded branch's `0007_node_summary.sql`
-crash-looped on boot when main's `0006_node_summary.sql` tried to re-add the column; fixed by hand
-(record `0006_node_summary` as applied, drop the stale `0007` row). **Rule going forward:** before
-adding a migration, `ls internal/store/migrations/` and pick one past the highest numeric prefix — never
-reuse a number, even across parallel branches (rebase/renumber before merge if two branches both grab N).
