@@ -167,18 +167,25 @@ services:
     # rather than by mtime, which a copy or a restore drill rewrites. A file
     # below the floor is neither counted nor pruned: it cannot hold a slot, and
     # removing something that never was a backup is the operator's call (#523).
+    #
+    # -maxdepth 1 on every find: backups/ holds subdirectories of deliberate
+    # archives, such as the pre-update snapshots. Recursing counted them against
+    # retention and, because sort compares whole paths, ranked them above the
+    # rotation — so the archives were protected and a real dump was cut in their
+    # place. One directory, one rotation; everything below it is the operator's
+    # to keep (#525).
     entrypoint:
       - /bin/sh
       - -c
       - >
         while true; do
-          if [ -z "$$(find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$BACKUP_MAX_AGE_MIN)" ]; then
+          if [ -z "$$(find /backups -maxdepth 1 -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$BACKUP_MAX_AGE_MIN)" ]; then
             ts=$$(date -u +%Y%m%dT%H%M%SZ);
             tmp="/backups/.brainiac-$$ts.part";
             if pg_dump -h db -U ${POSTGRES_USER:-brainiac} -d ${POSTGRES_DB:-brainiac} --clean --if-exists -Z 6 > "$$tmp" && gzip -t "$$tmp"; then
               mv "$$tmp" "/backups/brainiac-$$ts.sql.gz";
               echo "backup: wrote brainiac-$$ts.sql.gz";
-              find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES}c | sort -r | tail -n +$$((BACKUP_RETENTION + 1)) | xargs -r rm -f;
+              find /backups -maxdepth 1 -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES}c | sort -r | tail -n +$$((BACKUP_RETENTION + 1)) | xargs -r rm -f;
             else
               rm -f "$$tmp";
               echo "backup: dump failed, previous backups kept — retrying on the next poll";
@@ -190,7 +197,7 @@ services:
       # Healthy once a non-empty dump younger than the age cap exists. The size
       # floor matters: a failed dump used to leave a 20-byte file that passed; an
       # empty-schema dump is ~390 bytes, so the floor sits well below it.
-      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$((BACKUP_MAX_AGE_MIN + 120)))\""]
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -maxdepth 1 -name 'brainiac-*.sql.gz' -size +$${BACKUP_MIN_BYTES:-200}c -mmin -$$((BACKUP_MAX_AGE_MIN + 120)))\""]
       interval: 60s
       timeout: 5s
       retries: 3
